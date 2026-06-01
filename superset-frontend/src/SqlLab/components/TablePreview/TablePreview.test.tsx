@@ -43,7 +43,9 @@ jest.mock(
   'react-virtualized-auto-sizer',
   () =>
     ({ children }: { children: (params: { height: number }) => ReactChild }) =>
-      children({ height: 500 }),
+      children({
+        height: 500,
+      }),
 );
 jest.mock('@superset-ui/core/components/IconTooltip', () => ({
   IconTooltip: ({
@@ -63,24 +65,20 @@ const getTableMetadataEndpoint =
 const getExtraTableMetadataEndpoint =
   /\/api\/v1\/database\/\d+\/table_metadata\/extra\/(?:\?.*)?$/;
 const fetchPreviewEndpoint = 'glob:*/api/v1/sqllab/execute/';
-
 beforeEach(() => {
   fetchMock.get(getTableMetadataEndpoint, table);
   fetchMock.get(getExtraTableMetadataEndpoint, {});
   fetchMock.post(fetchPreviewEndpoint, `{ "data": 123 }`);
 });
-
 afterEach(() => {
   fetchMock.clearHistory().removeRoutes();
 });
-
 const mockedProps = {
   dbId: table.dbId,
   catalog: table.catalog,
   schema: table.schema,
   tableName: table.name,
 };
-
 test('renders columns', async () => {
   const { getAllByTestId, queryByText } = render(
     <TablePreview {...mockedProps} />,
@@ -96,7 +94,6 @@ test('renders columns', async () => {
   );
   expect(queryByText(`Columns (${table.columns.length})`)).toBeInTheDocument();
 });
-
 test('renders indexes', async () => {
   const { queryByText } = render(<TablePreview {...mockedProps} />, {
     useRedux: true,
@@ -109,7 +106,6 @@ test('renders indexes', async () => {
   );
   expect(queryByText(`Indexes (${table.indexes.length})`)).toBeInTheDocument();
 });
-
 test('renders preview', async () => {
   const { getByText } = render(<TablePreview {...mockedProps} />, {
     useRedux: true,
@@ -138,44 +134,45 @@ test('renders preview', async () => {
     expect(fetchMock.callHistory.calls(fetchPreviewEndpoint)).toHaveLength(1),
   );
 });
-
-// eslint-disable-next-line no-restricted-globals -- TODO: Migrate from describe blocks
-describe('table actions', () => {
-  test('refreshes table metadata when triggered', async () => {
-    const { getByRole } = render(<TablePreview {...mockedProps} />, {
-      useRedux: true,
-      initialState,
-    });
-    await waitFor(() =>
-      expect(
-        fetchMock.callHistory.calls(getTableMetadataEndpoint),
-      ).toHaveLength(1),
-    );
-    const refreshButton = getByRole('button', { name: 'sync' });
-    fireEvent.click(refreshButton);
-    await waitFor(() =>
-      expect(
-        fetchMock.callHistory.calls(getTableMetadataEndpoint),
-      ).toHaveLength(2),
-    );
+test('table actions > refreshes table metadata when triggered', async () => {
+  const { getByRole } = render(<TablePreview {...mockedProps} />, {
+    useRedux: true,
+    initialState,
   });
-
-  test('shows CREATE VIEW statement', async () => {
-    const { getByRole } = render(<TablePreview {...mockedProps} />, {
-      useRedux: true,
-      initialState,
-    });
-    await waitFor(() =>
-      expect(
-        fetchMock.callHistory.calls(getTableMetadataEndpoint),
-      ).toHaveLength(1),
-    );
-    const viewButton = getByRole('button', { name: 'eye' });
-    fireEvent.click(viewButton);
-    await waitFor(() =>
-      expect(
-        screen.queryByRole('dialog', { name: 'CREATE VIEW statement' }),
-      ).toBeInTheDocument(),
-    );
+  await waitFor(() =>
+    expect(fetchMock.callHistory.calls(getTableMetadataEndpoint)).toHaveLength(
+      1,
+    ),
+  );
+  const refreshButton = getByRole('button', {
+    name: 'sync',
   });
+  fireEvent.click(refreshButton);
+  await waitFor(() =>
+    expect(fetchMock.callHistory.calls(getTableMetadataEndpoint)).toHaveLength(
+      2,
+    ),
+  );
+});
+test('table actions > shows CREATE VIEW statement', async () => {
+  const { getByRole } = render(<TablePreview {...mockedProps} />, {
+    useRedux: true,
+    initialState,
+  });
+  await waitFor(() =>
+    expect(fetchMock.callHistory.calls(getTableMetadataEndpoint)).toHaveLength(
+      1,
+    ),
+  );
+  const viewButton = getByRole('button', {
+    name: 'eye',
+  });
+  fireEvent.click(viewButton);
+  await waitFor(() =>
+    expect(
+      screen.queryByRole('dialog', {
+        name: 'CREATE VIEW statement',
+      }),
+    ).toBeInTheDocument(),
+  );
 });

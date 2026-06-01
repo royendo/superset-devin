@@ -22,68 +22,65 @@ import { render, screen } from 'spec/helpers/testing-library';
 
 const executionLogsEndpoint = 'glob:*/api/v1/report/*/log*';
 const reportEndpoint = 'glob:*/api/v1/report/*';
-
 fetchMock.delete(executionLogsEndpoint, {});
-
-const mockAnnotations = Array.from({ length: 3 }, (_, i) => ({
-  end_dttm: new Date().toISOString,
-  error_message: `report ${i} error message`,
-  id: i,
-  scheduled_dttm: new Date().toISOString,
-  start_dttm: new Date().toISOString,
-  state: 'Success',
-  value: `report ${i} value`,
-  uuid: 'f44da495-b067-4645-b463-3be98d5f3206',
-}));
-
+const mockAnnotations = Array.from(
+  {
+    length: 3,
+  },
+  (_, i) => ({
+    end_dttm: new Date().toISOString,
+    error_message: `report ${i} error message`,
+    id: i,
+    scheduled_dttm: new Date().toISOString,
+    start_dttm: new Date().toISOString,
+    state: 'Success',
+    value: `report ${i} value`,
+    uuid: 'f44da495-b067-4645-b463-3be98d5f3206',
+  }),
+);
 fetchMock.get(executionLogsEndpoint, {
   ids: [2, 0, 1],
   result: mockAnnotations,
   count: 3,
 });
-
 fetchMock.get(reportEndpoint, {
   id: 1,
-  result: { name: 'Test 0' },
+  result: {
+    name: 'Test 0',
+  },
 });
-
 jest.mock('react-router-dom', () => ({
-  ...jest.requireActual('react-router-dom'), // use actual for all non-hook parts
-  useParams: () => ({ alertId: '1' }),
+  ...jest.requireActual('react-router-dom'),
+  // use actual for all non-hook parts
+  useParams: () => ({
+    alertId: '1',
+  }),
 }));
-
 const renderAndWait = (props = {}) =>
   render(<ExecutionLog {...props} />, {
     useRedux: true,
     useQueryParams: true,
     useRouter: true,
   });
-
-// eslint-disable-next-line no-restricted-globals -- TODO: Migrate from describe blocks
-describe('ExecutionLog', () => {
-  beforeAll(() => renderAndWait());
-
-  test('renders with a ListView', () => {
-    expect(screen.getByText('Back to all')).toHaveAttribute(
-      'href',
-      '/alert/list/',
-    );
-    expect(screen.getByTestId('execution-log-list-view')).toBeVisible();
-  });
-
-  test('fetches report/alert', () => {
-    const callsQ = fetchMock.callHistory.calls(/report\/1/);
-    expect(callsQ).toHaveLength(2);
-    expect(callsQ[1].url).toMatchInlineSnapshot(
-      `"http://localhost/api/v1/report/1"`,
-    );
-  });
-
-  test('fetches execution logs', () => {
-    const callsQ = fetchMock.callHistory.calls(/report\/1\/log/);
-    expect(callsQ).toHaveLength(1);
-    expect(callsQ[0].url).toMatchInlineSnapshot(
-      `"http://localhost/api/v1/report/1/log/?q=(order_column:start_dttm,order_direction:desc,page:0,page_size:25)"`,
-    );
-  });
+renderAndWait();
+test('ExecutionLog > renders with a ListView', () => {
+  expect(screen.getByText('Back to all')).toHaveAttribute(
+    'href',
+    '/alert/list/',
+  );
+  expect(screen.getByTestId('execution-log-list-view')).toBeVisible();
+});
+test('ExecutionLog > fetches report/alert', () => {
+  const callsQ = fetchMock.callHistory.calls(/report\/1/);
+  expect(callsQ).toHaveLength(2);
+  expect(callsQ[1].url).toMatchInlineSnapshot(
+    `"http://localhost/api/v1/report/1"`,
+  );
+});
+test('ExecutionLog > fetches execution logs', () => {
+  const callsQ = fetchMock.callHistory.calls(/report\/1\/log/);
+  expect(callsQ).toHaveLength(1);
+  expect(callsQ[0].url).toMatchInlineSnapshot(
+    `"http://localhost/api/v1/report/1/log/?q=(order_column:start_dttm,order_direction:desc,page:0,page_size:25)"`,
+  );
 });

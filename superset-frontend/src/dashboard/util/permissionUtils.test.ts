@@ -40,10 +40,11 @@ const ownerUser: UserWithPermissionsAndRoles = {
   userId: 1,
   username: 'owner',
   permissions: {},
-  roles: { Alpha: [['can_write', 'Dashboard']] },
+  roles: {
+    Alpha: [['can_write', 'Dashboard']],
+  },
   groups: [],
 };
-
 const adminUser: UserWithPermissionsAndRoles = {
   ...ownerUser,
   roles: {
@@ -53,26 +54,21 @@ const adminUser: UserWithPermissionsAndRoles = {
   userId: 2,
   username: 'admin',
 };
-
 const outsiderUser: UserWithPermissionsAndRoles = {
   ...ownerUser,
   userId: 3,
   username: 'outsider',
 };
-
 const owner: Owner = {
   first_name: 'Test',
   id: ownerUser.userId!,
   last_name: 'User',
 };
-
 const sqlLabMenuAccessPermission: [string, string] = ['menu_access', 'SQL Lab'];
-
 const arbitraryPermissions: [string, string][] = [
   ['can_write', 'AnArbitraryView'],
   sqlLabMenuAccessPermission,
 ];
-
 const sqlLabUser: UserWithPermissionsAndRoles = {
   ...ownerUser,
   roles: {
@@ -80,9 +76,7 @@ const sqlLabUser: UserWithPermissionsAndRoles = {
     sql_lab: [sqlLabMenuAccessPermission],
   },
 };
-
 const undefinedUser: UndefinedUser = {};
-
 const dashboard: Dashboard = {
   id: 1,
   dashboard_title: 'Test Dash',
@@ -97,59 +91,50 @@ const dashboard: Dashboard = {
   owners: [owner],
   roles: [],
 };
-
 jest.mock('@superset-ui/core', () => ({
   ...jest.requireActual('@superset-ui/core'),
   isFeatureEnabled: jest.fn(),
 }));
-
 const mockedIsFeatureEnabled = isFeatureEnabled as jest.Mock;
-
-// eslint-disable-next-line no-restricted-globals -- TODO: Migrate from describe blocks
-describe('canUserEditDashboard', () => {
-  test('allows owners to edit', () => {
-    expect(canUserEditDashboard(dashboard, ownerUser)).toEqual(true);
-  });
-  test('allows admin users to edit regardless of ownership', () => {
-    expect(canUserEditDashboard(dashboard, adminUser)).toEqual(true);
-  });
-  test('rejects non-owners', () => {
-    expect(canUserEditDashboard(dashboard, outsiderUser)).toEqual(false);
-  });
-  test('rejects nonexistent users', () => {
-    expect(canUserEditDashboard(dashboard, null)).toEqual(false);
-  });
-  test('rejects missing roles', () => {
-    // in redux, when there is no user, the user is actually set to an empty object,
-    // so we need to handle missing roles as well as a missing user.s
-    expect(canUserEditDashboard(dashboard, {})).toEqual(false);
-  });
-  test('rejects "admins" if the admin role does not have edit rights for some reason', () => {
-    expect(
-      canUserEditDashboard(dashboard, {
-        ...adminUser,
-        roles: { Admin: [] },
-      }),
-    ).toEqual(false);
-  });
+test('canUserEditDashboard > allows owners to edit', () => {
+  expect(canUserEditDashboard(dashboard, ownerUser)).toEqual(true);
 });
-
+test('canUserEditDashboard > allows admin users to edit regardless of ownership', () => {
+  expect(canUserEditDashboard(dashboard, adminUser)).toEqual(true);
+});
+test('canUserEditDashboard > rejects non-owners', () => {
+  expect(canUserEditDashboard(dashboard, outsiderUser)).toEqual(false);
+});
+test('canUserEditDashboard > rejects nonexistent users', () => {
+  expect(canUserEditDashboard(dashboard, null)).toEqual(false);
+});
+test('canUserEditDashboard > rejects missing roles', () => {
+  // in redux, when there is no user, the user is actually set to an empty object,
+  // so we need to handle missing roles as well as a missing user.s
+  expect(canUserEditDashboard(dashboard, {})).toEqual(false);
+});
+test('canUserEditDashboard > rejects "admins" if the admin role does not have edit rights for some reason', () => {
+  expect(
+    canUserEditDashboard(dashboard, {
+      ...adminUser,
+      roles: {
+        Admin: [],
+      },
+    }),
+  ).toEqual(false);
+});
 test('isUserAdmin returns true for admin user', () => {
   expect(isUserAdmin(adminUser)).toEqual(true);
 });
-
 test('isUserAdmin returns false for undefined', () => {
   expect(isUserAdmin(undefined)).toEqual(false);
 });
-
 test('isUserAdmin returns false for undefined user', () => {
   expect(isUserAdmin(undefinedUser)).toEqual(false);
 });
-
 test('isUserAdmin returns false for non-admin user', () => {
   expect(isUserAdmin(ownerUser)).toEqual(false);
 });
-
 test('userHasPermission always returns true for admin user', () => {
   arbitraryPermissions.forEach(permissionView => {
     expect(
@@ -157,7 +142,6 @@ test('userHasPermission always returns true for admin user', () => {
     ).toEqual(true);
   });
 });
-
 test('userHasPermission always returns false for undefined user', () => {
   arbitraryPermissions.forEach(permissionView => {
     expect(
@@ -165,7 +149,6 @@ test('userHasPermission always returns false for undefined user', () => {
     ).toEqual(false);
   });
 });
-
 test('userHasPermission returns false if user does not have permission', () => {
   expect(
     userHasPermission(
@@ -175,7 +158,6 @@ test('userHasPermission returns false if user does not have permission', () => {
     ),
   ).toEqual(false);
 });
-
 test('userHasPermission returns true if user has permission', () => {
   expect(
     userHasPermission(
@@ -185,53 +167,29 @@ test('userHasPermission returns true if user has permission', () => {
     ),
   ).toEqual(true);
 });
-
-// eslint-disable-next-line no-restricted-globals -- TODO: Migrate from describe blocks
-describe('canUserSaveAsDashboard with RBAC feature flag disabled', () => {
-  beforeAll(() => {
-    mockedIsFeatureEnabled.mockImplementation(
-      (featureFlag: FeatureFlag) => featureFlag !== FeatureFlag.DashboardRbac,
-    );
-  });
-
-  afterAll(() => {
-    mockedIsFeatureEnabled.mockRestore();
-  });
-
-  test('allows owners', () => {
-    expect(canUserSaveAsDashboard(dashboard, ownerUser)).toEqual(true);
-  });
-
-  test('allows admin users', () => {
-    expect(canUserSaveAsDashboard(dashboard, adminUser)).toEqual(true);
-  });
-
-  test('allows non-owners', () => {
-    expect(canUserSaveAsDashboard(dashboard, outsiderUser)).toEqual(true);
-  });
+mockedIsFeatureEnabled.mockImplementation(
+  (featureFlag: FeatureFlag) => featureFlag !== FeatureFlag.DashboardRbac,
+);
+test('canUserSaveAsDashboard with RBAC feature flag disabled > allows owners', () => {
+  expect(canUserSaveAsDashboard(dashboard, ownerUser)).toEqual(true);
 });
-
-// eslint-disable-next-line no-restricted-globals -- TODO: Migrate from describe blocks
-describe('canUserSaveAsDashboard with RBAC feature flag enabled', () => {
-  beforeAll(() => {
-    mockedIsFeatureEnabled.mockImplementation(
-      (featureFlag: FeatureFlag) => featureFlag === FeatureFlag.DashboardRbac,
-    );
-  });
-
-  afterAll(() => {
-    mockedIsFeatureEnabled.mockRestore();
-  });
-
-  test('allows owners', () => {
-    expect(canUserSaveAsDashboard(dashboard, ownerUser)).toEqual(true);
-  });
-
-  test('allows admin users', () => {
-    expect(canUserSaveAsDashboard(dashboard, adminUser)).toEqual(true);
-  });
-
-  test('reject non-owners', () => {
-    expect(canUserSaveAsDashboard(dashboard, outsiderUser)).toEqual(false);
-  });
+test('canUserSaveAsDashboard with RBAC feature flag disabled > allows admin users', () => {
+  expect(canUserSaveAsDashboard(dashboard, adminUser)).toEqual(true);
 });
+test('canUserSaveAsDashboard with RBAC feature flag disabled > allows non-owners', () => {
+  expect(canUserSaveAsDashboard(dashboard, outsiderUser)).toEqual(true);
+});
+mockedIsFeatureEnabled.mockRestore();
+mockedIsFeatureEnabled.mockImplementation(
+  (featureFlag: FeatureFlag) => featureFlag === FeatureFlag.DashboardRbac,
+);
+test('canUserSaveAsDashboard with RBAC feature flag enabled > allows owners', () => {
+  expect(canUserSaveAsDashboard(dashboard, ownerUser)).toEqual(true);
+});
+test('canUserSaveAsDashboard with RBAC feature flag enabled > allows admin users', () => {
+  expect(canUserSaveAsDashboard(dashboard, adminUser)).toEqual(true);
+});
+test('canUserSaveAsDashboard with RBAC feature flag enabled > reject non-owners', () => {
+  expect(canUserSaveAsDashboard(dashboard, outsiderUser)).toEqual(false);
+});
+mockedIsFeatureEnabled.mockRestore();

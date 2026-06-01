@@ -32,131 +32,120 @@ jest.mock('react-router-dom', () => ({
     push: mockHistoryPush,
   }),
 }));
-
-// eslint-disable-next-line no-restricted-globals -- TODO: Migrate from describe blocks
-describe('DatasetLayout', () => {
-  test('renders nothing when no components are passed in', () => {
-    render(<DatasetLayout />, { useRouter: true });
-    const layoutWrapper = screen.getByTestId('dataset-layout-wrapper');
-
-    expect(layoutWrapper).toHaveTextContent('');
+const mockSetDataset = jest.fn();
+const waitForRender = () =>
+  waitFor(() => render(<Header setDataset={mockSetDataset} />));
+test('DatasetLayout > renders nothing when no components are passed in', () => {
+  render(<DatasetLayout />, {
+    useRouter: true,
   });
-
-  const mockSetDataset = jest.fn();
-
-  const waitForRender = () =>
-    waitFor(() => render(<Header setDataset={mockSetDataset} />));
-
-  test('renders a Header when passed in', async () => {
-    await waitForRender();
-
-    expect(screen.getByText(/new dataset/i)).toBeVisible();
+  const layoutWrapper = screen.getByTestId('dataset-layout-wrapper');
+  expect(layoutWrapper).toHaveTextContent('');
+});
+test('DatasetLayout > renders a Header when passed in', async () => {
+  await waitForRender();
+  expect(screen.getByText(/new dataset/i)).toBeVisible();
+});
+test('DatasetLayout > renders a LeftPanel when passed in', async () => {
+  render(<DatasetLayout leftPanel={<LeftPanel setDataset={() => null} />} />, {
+    useRedux: true,
+    useRouter: true,
   });
-
-  test('renders a LeftPanel when passed in', async () => {
-    render(
-      <DatasetLayout leftPanel={<LeftPanel setDataset={() => null} />} />,
-      { useRedux: true, useRouter: true },
-    );
-
-    expect(
-      await screen.findByText(/Select database or type to search databases/i),
-    ).toBeInTheDocument();
-    expect(LeftPanel).toBeTruthy();
+  expect(
+    await screen.findByText(/Select database or type to search databases/i),
+  ).toBeInTheDocument();
+  expect(LeftPanel).toBeTruthy();
+});
+test('DatasetLayout > renders a DatasetPanel when passed in', () => {
+  render(<DatasetLayout datasetPanel={<DatasetPanel />} />, {
+    useRouter: true,
   });
-
-  test('renders a DatasetPanel when passed in', () => {
-    render(<DatasetLayout datasetPanel={<DatasetPanel />} />, {
-      useRouter: true,
-    });
-
-    const blankDatasetImg = screen.getByRole('img', { name: /empty/i });
-    const blankDatasetTitle = screen.getByText(/select dataset source/i);
-
-    expect(blankDatasetImg).toBeVisible();
-    expect(blankDatasetTitle).toBeVisible();
+  const blankDatasetImg = screen.getByRole('img', {
+    name: /empty/i,
   });
-
-  test('renders a RightPanel when passed in', () => {
-    render(<DatasetLayout rightPanel={RightPanel()} />, { useRouter: true });
-
-    expect(screen.getByText(/right panel/i)).toBeVisible();
+  const blankDatasetTitle = screen.getByText(/select dataset source/i);
+  expect(blankDatasetImg).toBeVisible();
+  expect(blankDatasetTitle).toBeVisible();
+});
+test('DatasetLayout > renders a RightPanel when passed in', () => {
+  render(<DatasetLayout rightPanel={RightPanel()} />, {
+    useRouter: true,
   });
-
-  test('renders a Footer when passed in', () => {
-    render(<DatasetLayout footer={<Footer url="" />} />, {
+  expect(screen.getByText(/right panel/i)).toBeVisible();
+});
+test('DatasetLayout > renders a Footer when passed in', () => {
+  render(<DatasetLayout footer={<Footer url="" />} />, {
+    useRedux: true,
+    useRouter: true,
+  });
+  expect(screen.getByText(/Cancel/i)).toBeVisible();
+});
+test('DatasetLayout > layout has proper flex constraints to prevent viewport overflow', () => {
+  const { container } = render(
+    <DatasetLayout
+      leftPanel={<LeftPanel setDataset={() => null} />}
+      datasetPanel={<DatasetPanel />}
+      footer={<Footer url="" />}
+    />,
+    {
       useRedux: true,
       useRouter: true,
-    });
+    },
+  );
 
-    expect(screen.getByText(/Cancel/i)).toBeVisible();
-  });
-
-  test('layout has proper flex constraints to prevent viewport overflow', () => {
-    const { container } = render(
-      <DatasetLayout
-        leftPanel={<LeftPanel setDataset={() => null} />}
-        datasetPanel={<DatasetPanel />}
-        footer={<Footer url="" />}
-      />,
-      {
-        useRedux: true,
-        useRouter: true,
-      },
-    );
-
-    // Find the wrapper
-    const layoutWrapper = container.querySelector(
-      '[data-test="dataset-layout-wrapper"]',
-    );
-    expect(layoutWrapper).toBeInTheDocument();
-
-    const outerRow = layoutWrapper?.firstElementChild as HTMLElement;
-    expect(outerRow).toBeInTheDocument();
-
-    if (outerRow) {
-      const styles = window.getComputedStyle(outerRow);
-      // Verify the critical flex properties that prevent viewport overflow
-      expect(styles.flexGrow).toBe('1');
-      expect(styles.minHeight).toBe('0');
-      expect(styles.display).toBe('flex');
-      expect(styles.flexDirection).toBe('row');
-    }
-  });
-
-  test('layout maintains viewport constraints with large content', () => {
-    const manyColumns = Array.from({ length: 100 }, (_, i) => ({
+  // Find the wrapper
+  // Find the wrapper
+  const layoutWrapper = container.querySelector(
+    '[data-test="dataset-layout-wrapper"]',
+  );
+  expect(layoutWrapper).toBeInTheDocument();
+  const outerRow = layoutWrapper?.firstElementChild as HTMLElement;
+  expect(outerRow).toBeInTheDocument();
+  if (outerRow) {
+    const styles = window.getComputedStyle(outerRow);
+    // Verify the critical flex properties that prevent viewport overflow
+    expect(styles.flexGrow).toBe('1');
+    expect(styles.minHeight).toBe('0');
+    expect(styles.display).toBe('flex');
+    expect(styles.flexDirection).toBe('row');
+  }
+});
+test('DatasetLayout > layout maintains viewport constraints with large content', () => {
+  const manyColumns = Array.from(
+    {
+      length: 100,
+    },
+    (_, i) => ({
       name: `column_${i}`,
       type: 'VARCHAR',
-    }));
+    }),
+  );
+  const { container } = render(
+    <DatasetLayout
+      header={<Header setDataset={() => null} />}
+      leftPanel={<LeftPanel setDataset={() => null} />}
+      datasetPanel={
+        <DatasetPanelComponent
+          tableName="large_table"
+          columnList={manyColumns}
+          hasError={false}
+          loading={false}
+        />
+      }
+      footer={<Footer url="" />}
+    />,
+    {
+      useRedux: true,
+      useRouter: true,
+    },
+  );
+  const layoutWrapper = container.querySelector(
+    '[data-test="dataset-layout-wrapper"]',
+  );
+  expect(layoutWrapper).toBeInTheDocument();
 
-    const { container } = render(
-      <DatasetLayout
-        header={<Header setDataset={() => null} />}
-        leftPanel={<LeftPanel setDataset={() => null} />}
-        datasetPanel={
-          <DatasetPanelComponent
-            tableName="large_table"
-            columnList={manyColumns}
-            hasError={false}
-            loading={false}
-          />
-        }
-        footer={<Footer url="" />}
-      />,
-      {
-        useRedux: true,
-        useRouter: true,
-      },
-    );
-
-    const layoutWrapper = container.querySelector(
-      '[data-test="dataset-layout-wrapper"]',
-    );
-    expect(layoutWrapper).toBeInTheDocument();
-
-    // Verify footer is always present in DOM (should be visible)
-    const footer = screen.getByText(/Cancel/i);
-    expect(footer).toBeInTheDocument();
-  });
+  // Verify footer is always present in DOM (should be visible)
+  // Verify footer is always present in DOM (should be visible)
+  const footer = screen.getByText(/Cancel/i);
+  expect(footer).toBeInTheDocument();
 });

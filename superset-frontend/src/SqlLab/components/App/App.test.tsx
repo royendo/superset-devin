@@ -22,7 +22,6 @@ import Mousetrap from 'mousetrap';
 import configureStore from 'redux-mock-store';
 import thunk from 'redux-thunk';
 import { render } from 'spec/helpers/testing-library';
-
 import App from 'src/SqlLab/components/App';
 import reducers from 'spec/helpers/reducerIndex';
 import { LOCALSTORAGE_MAX_USAGE_KB } from 'src/SqlLab/constants';
@@ -43,92 +42,93 @@ jest.mock('src/SqlLab/components/QueryAutoRefresh', () => () => (
 jest.mock('mousetrap', () => ({
   reset: jest.fn(),
 }));
-
 const sqlLabReducer = combineReducers({
   localStorageUsageInKilobytes: reducers.localStorageUsageInKilobytes,
 });
 const mockAction = {} as AnyAction;
-
-// eslint-disable-next-line no-restricted-globals -- TODO: Migrate from describe blocks
-describe('SqlLab App', () => {
-  const middlewares = [thunk];
-  const mockStore = configureStore(middlewares);
-  const store = mockStore(sqlLabReducer(undefined, mockAction));
-
-  beforeEach(() => {
-    jest.clearAllMocks();
-    jest.useFakeTimers();
+const middlewares = [thunk];
+const mockStore = configureStore(middlewares);
+const store = mockStore(sqlLabReducer(undefined, mockAction));
+test('SqlLab App > is valid', () => {
+  jest.clearAllMocks();
+  jest.useFakeTimers();
+  expect(isValidElement(<App />)).toBe(true);
+  jest.useRealTimers();
+});
+test('SqlLab App > should render', () => {
+  jest.clearAllMocks();
+  jest.useFakeTimers();
+  const { getByTestId } = render(<App />, {
+    useRedux: true,
+    store,
   });
-  afterEach(() => {
-    jest.useRealTimers();
+  expect(getByTestId('SqlLabApp')).toBeInTheDocument();
+  expect(getByTestId('mock-pop-editor-tab')).toBeInTheDocument();
+  jest.useRealTimers();
+});
+test('SqlLab App > reset hotkey events on unmount', () => {
+  jest.clearAllMocks();
+  jest.useFakeTimers();
+  const { unmount } = render(<App />, {
+    useRedux: true,
+    store,
   });
-
-  test('is valid', () => {
-    expect(isValidElement(<App />)).toBe(true);
+  unmount();
+  expect(Mousetrap.reset).toHaveBeenCalled();
+  jest.useRealTimers();
+});
+test('SqlLab App > logs current usage warning', () => {
+  jest.clearAllMocks();
+  jest.useFakeTimers();
+  const localStorageUsageInKilobytes = LOCALSTORAGE_MAX_USAGE_KB + 10;
+  const initialState = {
+    localStorageUsageInKilobytes,
+  };
+  const storeExceedLocalStorage = mockStore(
+    sqlLabReducer(initialState, mockAction),
+  );
+  const { rerender } = render(<App />, {
+    useRedux: true,
+    store: storeExceedLocalStorage,
   });
-
-  test('should render', () => {
-    const { getByTestId } = render(<App />, { useRedux: true, store });
-    expect(getByTestId('SqlLabApp')).toBeInTheDocument();
-    expect(getByTestId('mock-pop-editor-tab')).toBeInTheDocument();
+  rerender(<App updated />);
+  expect(storeExceedLocalStorage.getActions()).toContainEqual(
+    expect.objectContaining({
+      type: LOG_EVENT,
+      payload: expect.objectContaining({
+        eventName: LOG_ACTIONS_SQLLAB_WARN_LOCAL_STORAGE_USAGE,
+      }),
+    }),
+  );
+  jest.useRealTimers();
+});
+test('SqlLab App > logs current local storage usage', async () => {
+  jest.clearAllMocks();
+  jest.useFakeTimers();
+  const localStorageUsageInKilobytes = LOCALSTORAGE_MAX_USAGE_KB - 10;
+  const storeExceedLocalStorage = mockStore(
+    sqlLabReducer(
+      {
+        localStorageUsageInKilobytes,
+      },
+      mockAction,
+    ),
+  );
+  const { rerender } = render(<App />, {
+    useRedux: true,
+    store: storeExceedLocalStorage,
   });
-
-  test('reset hotkey events on unmount', () => {
-    const { unmount } = render(<App />, { useRedux: true, store });
-    unmount();
-    expect(Mousetrap.reset).toHaveBeenCalled();
-  });
-
-  test('logs current usage warning', () => {
-    const localStorageUsageInKilobytes = LOCALSTORAGE_MAX_USAGE_KB + 10;
-    const initialState = {
-      localStorageUsageInKilobytes,
-    };
-    const storeExceedLocalStorage = mockStore(
-      sqlLabReducer(initialState, mockAction),
-    );
-
-    const { rerender } = render(<App />, {
-      useRedux: true,
-      store: storeExceedLocalStorage,
-    });
-    rerender(<App updated />);
-    expect(storeExceedLocalStorage.getActions()).toContainEqual(
-      expect.objectContaining({
-        type: LOG_EVENT,
-        payload: expect.objectContaining({
-          eventName: LOG_ACTIONS_SQLLAB_WARN_LOCAL_STORAGE_USAGE,
+  rerender(<App updated />);
+  expect(storeExceedLocalStorage.getActions()).toContainEqual(
+    expect.objectContaining({
+      type: LOG_EVENT,
+      payload: expect.objectContaining({
+        eventName: LOG_ACTIONS_SQLLAB_MONITOR_LOCAL_STORAGE_USAGE,
+        eventData: expect.objectContaining({
+          current_usage: localStorageUsageInKilobytes,
         }),
       }),
-    );
-  });
-
-  test('logs current local storage usage', async () => {
-    const localStorageUsageInKilobytes = LOCALSTORAGE_MAX_USAGE_KB - 10;
-    const storeExceedLocalStorage = mockStore(
-      sqlLabReducer(
-        {
-          localStorageUsageInKilobytes,
-        },
-        mockAction,
-      ),
-    );
-
-    const { rerender } = render(<App />, {
-      useRedux: true,
-      store: storeExceedLocalStorage,
-    });
-    rerender(<App updated />);
-    expect(storeExceedLocalStorage.getActions()).toContainEqual(
-      expect.objectContaining({
-        type: LOG_EVENT,
-        payload: expect.objectContaining({
-          eventName: LOG_ACTIONS_SQLLAB_MONITOR_LOCAL_STORAGE_USAGE,
-          eventData: expect.objectContaining({
-            current_usage: localStorageUsageInKilobytes,
-          }),
-        }),
-      }),
-    );
-  });
+    }),
+  );
+  jest.useRealTimers();
 });

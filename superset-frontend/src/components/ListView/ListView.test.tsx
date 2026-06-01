@@ -49,12 +49,13 @@ type MockedListViewProps = Omit<
     type?: 'primary' | 'secondary' | 'danger';
   }>;
 };
-
 const middlewares = [thunk];
 const mockStore = configureStore(middlewares);
-
 const fetchSelectsMock = jest.fn(() =>
-  Promise.resolve({ data: [], totalCount: 0 }),
+  Promise.resolve({
+    data: [],
+    totalCount: 0,
+  }),
 );
 
 // Create a properly typed mock with all required fields and Jest mock types
@@ -88,7 +89,12 @@ const mockedPropsComprehensive: MockedListViewProps = {
       Header: 'ID',
       id: 'id',
       input: 'select',
-      selects: [{ label: 'foo', value: 'bar' }],
+      selects: [
+        {
+          label: 'foo',
+          value: 'bar',
+        },
+      ],
       operator: ListViewFilterOperator.Equals,
     },
     {
@@ -116,8 +122,18 @@ const mockedPropsComprehensive: MockedListViewProps = {
     },
   ],
   data: [
-    { id: 1, name: 'data 1', age: 10, time: '2020-11-18T07:53:45.354Z' },
-    { id: 2, name: 'data 2', age: 1, time: '2020-11-18T07:53:45.354Z' },
+    {
+      id: 1,
+      name: 'data 1',
+      age: 10,
+      time: '2020-11-18T07:53:45.354Z',
+    },
+    {
+      id: 2,
+      name: 'data 2',
+      age: 1,
+      time: '2020-11-18T07:53:45.354Z',
+    },
   ],
   count: 2,
   pageSize: 1,
@@ -145,7 +161,6 @@ const mockedPropsComprehensive: MockedListViewProps = {
     },
   ],
 };
-
 const mockedPropsSimple = {
   columns: [
     {
@@ -171,8 +186,18 @@ const mockedPropsSimple = {
     },
   ],
   data: [
-    { id: 1, name: 'data 1', age: 10, time: '2020-11-18T07:53:45.354Z' },
-    { id: 2, name: 'data 2', age: 1, time: '2020-11-18T07:53:45.354Z' },
+    {
+      id: 1,
+      name: 'data 1',
+      age: 10,
+      time: '2020-11-18T07:53:45.354Z',
+    },
+    {
+      id: 2,
+      name: 'data 2',
+      age: 1,
+      time: '2020-11-18T07:53:45.354Z',
+    },
   ],
   count: 2,
   pageSize: 1,
@@ -181,7 +206,6 @@ const mockedPropsSimple = {
   addSuccessToast: jest.fn(),
   addDangerToast: jest.fn(),
 };
-
 test('redirects to first page when page index is invalid', async () => {
   const fetchData = jest.fn();
   window.history.pushState({}, '', '/?pageIndex=9');
@@ -193,10 +217,14 @@ test('redirects to first page when page index is invalid', async () => {
     expect(window.location.search).toEqual('?pageIndex=0');
     expect(fetchData).toHaveBeenCalledTimes(2);
     expect(fetchData).toHaveBeenCalledWith(
-      expect.objectContaining({ pageIndex: 9 }),
+      expect.objectContaining({
+        pageIndex: 9,
+      }),
     );
     expect(fetchData).toHaveBeenCalledWith(
-      expect.objectContaining({ pageIndex: 0 }),
+      expect.objectContaining({
+        pageIndex: 0,
+      }),
     );
   });
   fetchData.mockClear();
@@ -204,156 +232,197 @@ test('redirects to first page when page index is invalid', async () => {
 
 // Comprehensive test suite from original JSX file
 const factory = (overrides?: Partial<ListViewProps>) => {
-  const props = { ...mockedPropsComprehensive, ...overrides };
+  const props = {
+    ...mockedPropsComprehensive,
+    ...overrides,
+  };
   return render(
     <MemoryRouter>
       <QueryParamProvider adapter={ReactRouter5Adapter}>
         <ListView {...props} />
       </QueryParamProvider>
     </MemoryRouter>,
-    { store: mockStore() },
+    {
+      store: mockStore(),
+    },
   );
 };
-
-// eslint-disable-next-line no-restricted-globals -- TODO: Migrate from describe blocks
-describe('ListView', () => {
-  beforeEach(() => {
-    jest.clearAllMocks();
-    factory();
+test('ListView > calls fetchData on mount', () => {
+  jest.clearAllMocks();
+  factory();
+  expect(mockedPropsComprehensive.fetchData).toHaveBeenCalledWith({
+    filters: [],
+    pageIndex: 0,
+    pageSize: 1,
+    sortBy: [],
   });
-
-  afterEach(() => {
-    mockedPropsComprehensive.fetchData.mockClear();
-    mockedPropsComprehensive.bulkActions.forEach(ba => {
-      ba.onSelect.mockClear();
-    });
+  mockedPropsComprehensive.fetchData.mockClear();
+  mockedPropsComprehensive.bulkActions.forEach(ba => {
+    ba.onSelect.mockClear();
   });
-
-  test('calls fetchData on mount', () => {
-    expect(mockedPropsComprehensive.fetchData).toHaveBeenCalledWith({
-      filters: [],
-      pageIndex: 0,
-      pageSize: 1,
-      sortBy: [],
-    });
+});
+test('ListView > calls fetchData on sort', async () => {
+  jest.clearAllMocks();
+  factory();
+  const sortHeader = screen.getAllByTestId('sort-header')[1];
+  await userEvent.click(sortHeader);
+  expect(mockedPropsComprehensive.fetchData).toHaveBeenCalledWith({
+    filters: [],
+    pageIndex: 0,
+    pageSize: 1,
+    sortBy: [
+      {
+        desc: false,
+        id: 'id',
+      },
+    ],
   });
-
-  test('calls fetchData on sort', async () => {
-    const sortHeader = screen.getAllByTestId('sort-header')[1];
-    await userEvent.click(sortHeader);
-
-    expect(mockedPropsComprehensive.fetchData).toHaveBeenCalledWith({
-      filters: [],
-      pageIndex: 0,
-      pageSize: 1,
-      sortBy: [
-        {
-          desc: false,
-          id: 'id',
-        },
-      ],
-    });
+  mockedPropsComprehensive.fetchData.mockClear();
+  mockedPropsComprehensive.bulkActions.forEach(ba => {
+    ba.onSelect.mockClear();
   });
-
-  test('renders pagination controls', () => {
-    const paginationList = screen.getByRole('list');
-    expect(paginationList).toBeInTheDocument();
-
-    const pageOneItem = screen.getByRole('listitem', { name: '1' });
-    expect(pageOneItem).toBeInTheDocument();
+});
+test('ListView > renders pagination controls', () => {
+  jest.clearAllMocks();
+  factory();
+  const paginationList = screen.getByRole('list');
+  expect(paginationList).toBeInTheDocument();
+  const pageOneItem = screen.getByRole('listitem', {
+    name: '1',
   });
-
-  test('calls fetchData on page change', async () => {
-    const pageTwoItem = screen.getByRole('listitem', { name: '2' });
-    await userEvent.click(pageTwoItem);
-
-    await waitFor(() => {
-      const { calls } = mockedPropsComprehensive.fetchData.mock;
-      const pageChangeCall = calls.find(
-        (call: [ListViewFetchDataConfig]) =>
-          call?.[0]?.pageIndex === 1 &&
-          call?.[0]?.filters?.length === 0 &&
-          call?.[0]?.pageSize === 1,
-      );
-      expect(pageChangeCall).toBeDefined();
-    });
+  expect(pageOneItem).toBeInTheDocument();
+  mockedPropsComprehensive.fetchData.mockClear();
+  mockedPropsComprehensive.bulkActions.forEach(ba => {
+    ba.onSelect.mockClear();
   });
+});
+test('ListView > calls fetchData on page change', async () => {
+  jest.clearAllMocks();
+  factory();
+  const pageTwoItem = screen.getByRole('listitem', {
+    name: '2',
+  });
+  await userEvent.click(pageTwoItem);
+  await waitFor(() => {
+    const { calls } = mockedPropsComprehensive.fetchData.mock;
+    const pageChangeCall = calls.find(
+      (call: [ListViewFetchDataConfig]) =>
+        call?.[0]?.pageIndex === 1 &&
+        call?.[0]?.filters?.length === 0 &&
+        call?.[0]?.pageSize === 1,
+    );
+    expect(pageChangeCall).toBeDefined();
+  });
+  mockedPropsComprehensive.fetchData.mockClear();
+  mockedPropsComprehensive.bulkActions.forEach(ba => {
+    ba.onSelect.mockClear();
+  });
+});
+test('ListView > handles bulk actions on 1 row', async () => {
+  jest.clearAllMocks();
+  factory();
+  const checkboxes = screen.getAllByRole('checkbox');
+  await userEvent.click(checkboxes[1]); // Index 1 is the first row checkbox
 
-  test('handles bulk actions on 1 row', async () => {
-    const checkboxes = screen.getAllByRole('checkbox');
-    await userEvent.click(checkboxes[1]); // Index 1 is the first row checkbox
+  // Index 1 is the first row checkbox
 
-    const bulkActionButton = within(
-      screen.getByTestId('bulk-select-controls'),
-    ).getByTestId('bulk-select-action');
-    await userEvent.click(bulkActionButton);
-
-    expect(
-      mockedPropsComprehensive.bulkActions[0].onSelect,
-    ).toHaveBeenCalledWith([
+  const bulkActionButton = within(
+    screen.getByTestId('bulk-select-controls'),
+  ).getByTestId('bulk-select-action');
+  await userEvent.click(bulkActionButton);
+  expect(mockedPropsComprehensive.bulkActions[0].onSelect).toHaveBeenCalledWith(
+    [
       {
         age: 10,
         id: 1,
         name: 'data 1',
         time: '2020-11-18T07:53:45.354Z',
       },
-    ]);
+    ],
+  );
+  mockedPropsComprehensive.fetchData.mockClear();
+  mockedPropsComprehensive.bulkActions.forEach(ba => {
+    ba.onSelect.mockClear();
   });
-
-  test('renders UI filters', () => {
-    // select and datetime_range filters render as compact pill buttons;
-    // search filter renders as a text input
-    const filterPills = screen.getAllByTestId('compact-filter-pill');
-    expect(filterPills).toHaveLength(3); // ID, Age, Time
+});
+test('ListView > renders UI filters', () => {
+  jest.clearAllMocks();
+  factory();
+  // select and datetime_range filters render as compact pill buttons;
+  // search filter renders as a text input
+  const filterPills = screen.getAllByTestId('compact-filter-pill');
+  expect(filterPills).toHaveLength(3); // ID, Age, Time
+  mockedPropsComprehensive.fetchData.mockClear();
+  mockedPropsComprehensive.bulkActions.forEach(ba => {
+    ba.onSelect.mockClear();
   });
+});
+test('ListView > calls fetchData on filter', async () => {
+  jest.clearAllMocks();
+  factory();
+  // Click the ID compact pill to open its option panel
+  const idPill = screen.getByRole('button', {
+    name: 'ID',
+  });
+  await userEvent.click(idPill);
 
-  test('calls fetchData on filter', async () => {
-    // Click the ID compact pill to open its option panel
-    const idPill = screen.getByRole('button', { name: 'ID' });
-    await userEvent.click(idPill);
+  // Wait for and click the 'foo' option in the dropdown panel
+  // Wait for and click the 'foo' option in the dropdown panel
+  const option = await screen.findByRole('option', {
+    name: 'foo',
+  });
+  await userEvent.click(option);
 
-    // Wait for and click the 'foo' option in the dropdown panel
-    const option = await screen.findByRole('option', { name: 'foo' });
-    await userEvent.click(option);
-
-    // Handle search filter
-    const searchFilter = screen.getByPlaceholderText('Type a value');
-    await userEvent.type(searchFilter, 'something');
-    await userEvent.tab();
-
-    expect(mockedPropsComprehensive.fetchData).toHaveBeenCalledWith(
-      expect.objectContaining({
-        filters: [
-          {
-            id: 'id',
-            operator: 'eq',
-            value: { label: 'foo', value: 'bar' },
+  // Handle search filter
+  // Handle search filter
+  const searchFilter = screen.getByPlaceholderText('Type a value');
+  await userEvent.type(searchFilter, 'something');
+  await userEvent.tab();
+  expect(mockedPropsComprehensive.fetchData).toHaveBeenCalledWith(
+    expect.objectContaining({
+      filters: [
+        {
+          id: 'id',
+          operator: 'eq',
+          value: {
+            label: 'foo',
+            value: 'bar',
           },
-          {
-            id: 'name',
-            operator: 'ct',
-            value: 'something',
-          },
-        ],
-      }),
-    );
+        },
+        {
+          id: 'name',
+          operator: 'ct',
+          value: 'something',
+        },
+      ],
+    }),
+  );
+  mockedPropsComprehensive.fetchData.mockClear();
+  mockedPropsComprehensive.bulkActions.forEach(ba => {
+    ba.onSelect.mockClear();
   });
-
-  test('calls fetchData on card view sort', async () => {
-    factory({
-      renderCard: jest.fn(),
-      initialSort: [{ id: 'something' }],
-    });
-
-    const sortSelectContainer = screen.getByTestId('card-sort-select');
-    const sortSelect = sortSelectContainer.querySelector(
-      '[data-test="compact-filter-pill"]',
-    ) as HTMLElement;
-    await userEvent.click(sortSelect);
-
-    const sortOption = screen.getByText('Alphabetical');
-    await userEvent.click(sortOption);
-
-    expect(mockedPropsComprehensive.fetchData).toHaveBeenCalled();
+});
+test('ListView > calls fetchData on card view sort', async () => {
+  jest.clearAllMocks();
+  factory();
+  factory({
+    renderCard: jest.fn(),
+    initialSort: [
+      {
+        id: 'something',
+      },
+    ],
+  });
+  const sortSelectContainer = screen.getByTestId('card-sort-select');
+  const sortSelect = sortSelectContainer.querySelector(
+    '[data-test="compact-filter-pill"]',
+  ) as HTMLElement;
+  await userEvent.click(sortSelect);
+  const sortOption = screen.getByText('Alphabetical');
+  await userEvent.click(sortOption);
+  expect(mockedPropsComprehensive.fetchData).toHaveBeenCalled();
+  mockedPropsComprehensive.fetchData.mockClear();
+  mockedPropsComprehensive.bulkActions.forEach(ba => {
+    ba.onSelect.mockClear();
   });
 });

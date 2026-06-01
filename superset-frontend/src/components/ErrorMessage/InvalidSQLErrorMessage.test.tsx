@@ -35,7 +35,6 @@ const defaultProps = {
   source: 'test' as ErrorSource,
   subtitle: 'Test subtitle',
 };
-
 const missingExtraProps = {
   ...defaultProps,
   error: {
@@ -50,87 +49,89 @@ const missingExtraProps = {
     },
   },
 };
-
 const renderComponent = (overrides = {}) =>
   render(<InvalidSQLErrorMessage {...defaultProps} {...overrides} />);
+jest.setTimeout(30000);
+test('InvalidSQLErrorMessage > renders the error message with correct properties', async () => {
+  const { getByText, unmount } = renderComponent();
 
-// eslint-disable-next-line no-restricted-globals -- TODO: Migrate from describe blocks
-describe('InvalidSQLErrorMessage', () => {
-  beforeAll(() => {
-    jest.setTimeout(30000);
-  });
+  // Validate main properties
+  // Validate main properties
+  expect(getByText('Unable to parse SQL')).toBeInTheDocument();
+  expect(getByText('Test subtitle')).toBeInTheDocument();
+  expect(getByText('SELECT * FFROM table')).toBeInTheDocument();
+  unmount();
+  cleanup();
+  await new Promise(resolve => setTimeout(resolve, 0));
+});
+test('InvalidSQLErrorMessage > renders the error message with the empty extra properties', async () => {
+  const { getByText } = renderComponent(missingExtraProps);
+  expect(getByText('Unable to parse SQL')).toBeInTheDocument();
+  expect(getByText(missingExtraProps.error.message)).toBeInTheDocument();
+  cleanup();
+  await new Promise(resolve => setTimeout(resolve, 0));
+});
+test('InvalidSQLErrorMessage > displays the SQL error line and column indicator', async () => {
+  const { getByText, container, unmount } = renderComponent();
 
-  afterEach(async () => {
-    cleanup();
-    await new Promise(resolve => setTimeout(resolve, 0));
-  });
+  // Validate SQL and caret indicator
+  // Validate SQL and caret indicator
+  expect(getByText('SELECT * FFROM table')).toBeInTheDocument();
 
-  test('renders the error message with correct properties', async () => {
-    const { getByText, unmount } = renderComponent();
-
-    // Validate main properties
-    expect(getByText('Unable to parse SQL')).toBeInTheDocument();
-    expect(getByText('Test subtitle')).toBeInTheDocument();
-    expect(getByText('SELECT * FFROM table')).toBeInTheDocument();
-
-    unmount();
-  });
-
-  test('renders the error message with the empty extra properties', () => {
-    const { getByText } = renderComponent(missingExtraProps);
-    expect(getByText('Unable to parse SQL')).toBeInTheDocument();
-    expect(getByText(missingExtraProps.error.message)).toBeInTheDocument();
-  });
-
-  test('displays the SQL error line and column indicator', async () => {
-    const { getByText, container, unmount } = renderComponent();
-
-    // Validate SQL and caret indicator
-    expect(getByText('SELECT * FFROM table')).toBeInTheDocument();
-
-    // Check for caret (`^`) under the error column
-    const preTags = container.querySelectorAll('pre');
-    const secondPre = preTags[1];
-    expect(secondPre).toHaveTextContent('^');
-
-    unmount();
-  });
-
-  test('handles missing line number gracefully', async () => {
-    const overrides = {
-      error: {
-        ...defaultProps.error,
-        extra: { ...defaultProps.error.extra, line: null },
+  // Check for caret (`^`) under the error column
+  // Check for caret (`^`) under the error column
+  const preTags = container.querySelectorAll('pre');
+  const secondPre = preTags[1];
+  expect(secondPre).toHaveTextContent('^');
+  unmount();
+  cleanup();
+  await new Promise(resolve => setTimeout(resolve, 0));
+});
+test('InvalidSQLErrorMessage > handles missing line number gracefully', async () => {
+  const overrides = {
+    error: {
+      ...defaultProps.error,
+      extra: {
+        ...defaultProps.error.extra,
+        line: null,
       },
-    };
-    const { getByText, container, unmount } = renderComponent(overrides);
+    },
+  };
+  const { getByText, container, unmount } = renderComponent(overrides);
 
-    // Check that the full SQL is displayed
-    expect(getByText('SELECT * FFROM table')).toBeInTheDocument();
+  // Check that the full SQL is displayed
+  // Check that the full SQL is displayed
+  expect(getByText('SELECT * FFROM table')).toBeInTheDocument();
 
-    // Validate absence of caret indicator
-    const caret = container.querySelector('pre');
-    expect(caret).not.toHaveTextContent('^');
-
-    unmount();
-  });
-
-  test('handles missing column number gracefully', async () => {
-    const overrides = {
-      error: {
-        ...defaultProps.error,
-        extra: { ...defaultProps.error.extra, column: null },
+  // Validate absence of caret indicator
+  // Validate absence of caret indicator
+  const caret = container.querySelector('pre');
+  expect(caret).not.toHaveTextContent('^');
+  unmount();
+  cleanup();
+  await new Promise(resolve => setTimeout(resolve, 0));
+});
+test('InvalidSQLErrorMessage > handles missing column number gracefully', async () => {
+  const overrides = {
+    error: {
+      ...defaultProps.error,
+      extra: {
+        ...defaultProps.error.extra,
+        column: null,
       },
-    };
-    const { getByText, container, unmount } = renderComponent(overrides);
+    },
+  };
+  const { getByText, container, unmount } = renderComponent(overrides);
 
-    // Check that the full SQL is displayed
-    expect(getByText('SELECT * FFROM table')).toBeInTheDocument();
+  // Check that the full SQL is displayed
+  // Check that the full SQL is displayed
+  expect(getByText('SELECT * FFROM table')).toBeInTheDocument();
 
-    // Validate absence of caret indicator
-    const caret = container.querySelector('pre');
-    expect(caret).not.toHaveTextContent('^');
-
-    unmount();
-  });
+  // Validate absence of caret indicator
+  // Validate absence of caret indicator
+  const caret = container.querySelector('pre');
+  expect(caret).not.toHaveTextContent('^');
+  unmount();
+  cleanup();
+  await new Promise(resolve => setTimeout(resolve, 0));
 });

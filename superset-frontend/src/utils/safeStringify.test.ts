@@ -21,103 +21,107 @@ import { safeStringify } from 'src/utils/safeStringify';
 class Noise {
   public next?: Noise;
 }
-
-// eslint-disable-next-line no-restricted-globals -- TODO: Migrate from describe blocks
-describe('Stringify utility testing', () => {
-  beforeEach(() => {
-    // Spies on and silences console.warn to keep the test runner output completely clean
-    jest.spyOn(console, 'warn').mockImplementation(() => {});
-  });
-
-  afterEach(() => {
-    jest.restoreAllMocks();
-  });
-
-  test('correctly parses a simple object just like JSON', () => {
-    const noncircular = {
-      b: 'foo',
-      c: 'bar',
-      d: [
-        {
-          e: 'hello',
-          f: ['world'],
-        },
-        {
-          e: 'hello',
-          f: ['darkness', 'my', 'old', 'friend'],
-        },
-      ],
-    };
-    expect(safeStringify(noncircular)).toEqual(JSON.stringify(noncircular));
-    // Checking that it works with quick-deepish-copies as well.
-    expect(JSON.parse(safeStringify(noncircular))).toEqual(
-      JSON.parse(JSON.stringify(noncircular)),
-    );
-  });
-
-  test('handles simple circular json as expected', () => {
-    const ping = new Noise();
-    const pong = new Noise();
-    ping.next = pong;
-    pong.next = ping;
-
-    const safeString = safeStringify(ping);
-
-    // Asserts that the recursive loop is safely identified with the '[Circular]' placeholder string
-    expect(safeString).toEqual('{"next":{"next":"[Circular]"}}');
-  });
-
-  test('creates a parseable object even when the input is circular', () => {
-    const ping = new Noise();
-    const pong = new Noise();
-    ping.next = pong;
-    pong.next = ping;
-
-    // Uses a safe 'unknown' assignment paired with a strict interface cast to avoid 'any'
-    const parsedNoise: unknown = JSON.parse(safeStringify(ping));
-    const newNoise = parsedNoise as { next: { next: string } };
-
-    expect(newNoise).toBeTruthy();
-    expect(newNoise.next).toEqual({ next: '[Circular]' });
-  });
-
-  test('does not remove noncircular duplicates', () => {
-    const a = {
-      foo: 'bar',
-    };
-
-    const repeating = {
-      first: a,
-      second: a,
-      third: a,
-    };
-
-    expect(safeStringify(repeating)).toEqual(JSON.stringify(repeating));
-  });
-
-  test('does not remove nodes with empty objects', () => {
-    const emptyObjectValues = {
-      a: {},
-      b: 'foo',
-      c: {
-        d: 'good data here',
-        e: {},
+test('Stringify utility testing > correctly parses a simple object just like JSON', () => {
+  // Spies on and silences console.warn to keep the test runner output completely clean
+  jest.spyOn(console, 'warn').mockImplementation(() => {});
+  const noncircular = {
+    b: 'foo',
+    c: 'bar',
+    d: [
+      {
+        e: 'hello',
+        f: ['world'],
       },
-    };
-    expect(safeStringify(emptyObjectValues)).toEqual(
-      JSON.stringify(emptyObjectValues),
-    );
-  });
-
-  test('does not remove nested same keys', () => {
-    const nestedKeys = {
-      a: 'b',
-      c: {
-        a: 'd',
-        x: 'y',
+      {
+        e: 'hello',
+        f: ['darkness', 'my', 'old', 'friend'],
       },
-    };
+    ],
+  };
+  expect(safeStringify(noncircular)).toEqual(JSON.stringify(noncircular));
+  // Checking that it works with quick-deepish-copies as well.
+  // Checking that it works with quick-deepish-copies as well.
+  expect(JSON.parse(safeStringify(noncircular))).toEqual(
+    JSON.parse(JSON.stringify(noncircular)),
+  );
+  jest.restoreAllMocks();
+});
+test('Stringify utility testing > handles simple circular json as expected', () => {
+  // Spies on and silences console.warn to keep the test runner output completely clean
+  jest.spyOn(console, 'warn').mockImplementation(() => {});
+  const ping = new Noise();
+  const pong = new Noise();
+  ping.next = pong;
+  pong.next = ping;
+  const safeString = safeStringify(ping);
 
-    expect(safeStringify(nestedKeys)).toEqual(JSON.stringify(nestedKeys));
+  // Asserts that the recursive loop is safely identified with the '[Circular]' placeholder string
+  // Asserts that the recursive loop is safely identified with the '[Circular]' placeholder string
+  expect(safeString).toEqual('{"next":{"next":"[Circular]"}}');
+  jest.restoreAllMocks();
+});
+test('Stringify utility testing > creates a parseable object even when the input is circular', () => {
+  // Spies on and silences console.warn to keep the test runner output completely clean
+  jest.spyOn(console, 'warn').mockImplementation(() => {});
+  const ping = new Noise();
+  const pong = new Noise();
+  ping.next = pong;
+  pong.next = ping;
+
+  // Uses a safe 'unknown' assignment paired with a strict interface cast to avoid 'any'
+  // Uses a safe 'unknown' assignment paired with a strict interface cast to avoid 'any'
+  const parsedNoise: unknown = JSON.parse(safeStringify(ping));
+  const newNoise = parsedNoise as {
+    next: {
+      next: string;
+    };
+  };
+  expect(newNoise).toBeTruthy();
+  expect(newNoise.next).toEqual({
+    next: '[Circular]',
   });
+  jest.restoreAllMocks();
+});
+test('Stringify utility testing > does not remove noncircular duplicates', () => {
+  // Spies on and silences console.warn to keep the test runner output completely clean
+  jest.spyOn(console, 'warn').mockImplementation(() => {});
+  const a = {
+    foo: 'bar',
+  };
+  const repeating = {
+    first: a,
+    second: a,
+    third: a,
+  };
+  expect(safeStringify(repeating)).toEqual(JSON.stringify(repeating));
+  jest.restoreAllMocks();
+});
+test('Stringify utility testing > does not remove nodes with empty objects', () => {
+  // Spies on and silences console.warn to keep the test runner output completely clean
+  jest.spyOn(console, 'warn').mockImplementation(() => {});
+  const emptyObjectValues = {
+    a: {},
+    b: 'foo',
+    c: {
+      d: 'good data here',
+      e: {},
+    },
+  };
+  expect(safeStringify(emptyObjectValues)).toEqual(
+    JSON.stringify(emptyObjectValues),
+  );
+  jest.restoreAllMocks();
+});
+test('Stringify utility testing > does not remove nested same keys', () => {
+  // Spies on and silences console.warn to keep the test runner output completely clean
+  jest.spyOn(console, 'warn').mockImplementation(() => {});
+  const nestedKeys = {
+    a: 'b',
+    c: {
+      a: 'd',
+      x: 'y',
+    },
+  };
+  expect(safeStringify(nestedKeys)).toEqual(JSON.stringify(nestedKeys));
+  jest.restoreAllMocks();
 });

@@ -30,26 +30,40 @@ import { OAuth2RedirectMessage } from '.';
 // Mock the Redux store
 const mockStore = createStore(() => ({
   sqlLab: {
-    queries: { 'query-id': { sql: 'SELECT * FROM table' } },
-    queryEditors: [{ id: 'editor-id', latestQueryId: 'query-id' }],
+    queries: {
+      'query-id': {
+        sql: 'SELECT * FROM table',
+      },
+    },
+    queryEditors: [
+      {
+        id: 'editor-id',
+        latestQueryId: 'query-id',
+      },
+    ],
     tabHistory: ['editor-id'],
   },
   explore: {
-    slice: { slice_id: 123 },
+    slice: {
+      slice_id: 123,
+    },
   },
-  charts: { '1': {}, '2': {} },
-  dashboardInfo: { id: 'dashboard-id' },
+  charts: {
+    '1': {},
+    '2': {},
+  },
+  dashboardInfo: {
+    id: 'dashboard-id',
+  },
 }));
 
 // Mock actions
 jest.mock('src/SqlLab/actions/sqlLab', () => ({
   reRunQuery: jest.fn(),
 }));
-
 jest.mock('src/components/Chart/chartAction', () => ({
   triggerQuery: jest.fn(),
 }));
-
 jest.mock('src/dashboard/actions/dashboardState', () => ({
   onRefresh: jest.fn(),
 }));
@@ -65,19 +79,21 @@ let capturedChannel: {
   close: jest.Mock;
 };
 const channelCloseMock = jest.fn();
-
 beforeEach(() => {
   jest.clearAllMocks();
-  capturedChannel = { onmessage: null, close: channelCloseMock };
+  capturedChannel = {
+    onmessage: null,
+    close: channelCloseMock,
+  };
   (global as any).BroadcastChannel = jest
     .fn()
     .mockImplementation(() => capturedChannel);
 });
-
 function simulateBroadcastMessage(data: any) {
-  capturedChannel.onmessage?.({ data });
+  capturedChannel.onmessage?.({
+    data,
+  });
 }
-
 function simulateStorageMessage(data: any) {
   window.dispatchEvent(
     new StorageEvent('storage', {
@@ -86,7 +102,6 @@ function simulateStorageMessage(data: any) {
     }),
   );
 }
-
 const defaultProps = {
   error: {
     error_type: ErrorTypeEnum.OAUTH2_REDIRECT,
@@ -100,84 +115,81 @@ const defaultProps = {
   },
   source: 'sqllab' as ErrorSource,
 };
-
 const setup = (overrides = {}) => (
   <Provider store={mockStore}>
     <OAuth2RedirectMessage {...defaultProps} {...overrides} />;
   </Provider>
 );
-
-// eslint-disable-next-line no-restricted-globals -- TODO: Migrate from describe blocks
-describe('OAuth2RedirectMessage Component', () => {
-  test('renders without crashing and displays the correct initial UI elements', () => {
-    const { getByText } = render(setup());
-
-    expect(getByText(/Authorization needed/i)).toBeInTheDocument();
-    expect(getByText(/provide authorization/i)).toBeInTheDocument();
+test('OAuth2RedirectMessage Component > renders without crashing and displays the correct initial UI elements', () => {
+  const { getByText } = render(setup());
+  expect(getByText(/Authorization needed/i)).toBeInTheDocument();
+  expect(getByText(/provide authorization/i)).toBeInTheDocument();
+});
+test('OAuth2RedirectMessage Component > renders the authorization link pointing at the OAuth2 URL', () => {
+  const { getByText } = render(setup());
+  const linkElement = getByText(/provide authorization/i).closest('a');
+  expect(linkElement).toHaveAttribute('href', 'https://example.com');
+  expect(linkElement).toHaveAttribute('target', '_blank');
+});
+test('OAuth2RedirectMessage Component > closes the BroadcastChannel on unmount', () => {
+  const { unmount } = render(setup());
+  expect((global as any).BroadcastChannel).toHaveBeenCalledWith('oauth');
+  unmount();
+  expect(channelCloseMock).toHaveBeenCalled();
+});
+test('OAuth2RedirectMessage Component > dispatches reRunQuery action when a message with correct tab ID is received for SQL Lab', async () => {
+  render(setup());
+  simulateBroadcastMessage({
+    tabId: 'tabId',
   });
-
-  test('renders the authorization link pointing at the OAuth2 URL', () => {
-    const { getByText } = render(setup());
-
-    const linkElement = getByText(/provide authorization/i).closest('a');
-    expect(linkElement).toHaveAttribute('href', 'https://example.com');
-    expect(linkElement).toHaveAttribute('target', '_blank');
-  });
-
-  test('closes the BroadcastChannel on unmount', () => {
-    const { unmount } = render(setup());
-
-    expect((global as any).BroadcastChannel).toHaveBeenCalledWith('oauth');
-    unmount();
-    expect(channelCloseMock).toHaveBeenCalled();
-  });
-
-  test('dispatches reRunQuery action when a message with correct tab ID is received for SQL Lab', async () => {
-    render(setup());
-
-    simulateBroadcastMessage({ tabId: 'tabId' });
-
-    await waitFor(() => {
-      expect(reRunQuery).toHaveBeenCalledWith({ sql: 'SELECT * FROM table' });
+  await waitFor(() => {
+    expect(reRunQuery).toHaveBeenCalledWith({
+      sql: 'SELECT * FROM table',
     });
   });
-
-  test('dispatches reRunQuery action when storage event has matching tab ID', async () => {
-    render(setup());
-
-    simulateStorageMessage({ tabId: 'tabId' });
-
-    await waitFor(() => {
-      expect(reRunQuery).toHaveBeenCalledWith({ sql: 'SELECT * FROM table' });
+});
+test('OAuth2RedirectMessage Component > dispatches reRunQuery action when storage event has matching tab ID', async () => {
+  render(setup());
+  simulateStorageMessage({
+    tabId: 'tabId',
+  });
+  await waitFor(() => {
+    expect(reRunQuery).toHaveBeenCalledWith({
+      sql: 'SELECT * FROM table',
     });
   });
-
-  test('dispatches triggerQuery action for explore source upon receiving a correct message', async () => {
-    render(setup({ source: 'explore' }));
-
-    simulateBroadcastMessage({ tabId: 'tabId' });
-
-    await waitFor(() => {
-      expect(triggerQuery).toHaveBeenCalledWith(true, 123);
-    });
+});
+test('OAuth2RedirectMessage Component > dispatches triggerQuery action for explore source upon receiving a correct message', async () => {
+  render(
+    setup({
+      source: 'explore',
+    }),
+  );
+  simulateBroadcastMessage({
+    tabId: 'tabId',
   });
-
-  test('dispatches onRefresh action for dashboard source upon receiving a correct message', async () => {
-    render(setup({ source: 'dashboard' }));
-
-    simulateBroadcastMessage({ tabId: 'tabId' });
-
-    await waitFor(() => {
-      // Chart IDs are converted to numbers by the component via chartList.map(Number)
-      expect(onRefresh).toHaveBeenCalledWith([1, 2], true, 0, 'dashboard-id');
-    });
+  await waitFor(() => {
+    expect(triggerQuery).toHaveBeenCalledWith(true, 123);
   });
-
-  test('ignores messages with a mismatched tab ID', () => {
-    render(setup());
-
-    simulateBroadcastMessage({ tabId: 'someOtherTab' });
-
-    expect(reRunQuery).not.toHaveBeenCalled();
+});
+test('OAuth2RedirectMessage Component > dispatches onRefresh action for dashboard source upon receiving a correct message', async () => {
+  render(
+    setup({
+      source: 'dashboard',
+    }),
+  );
+  simulateBroadcastMessage({
+    tabId: 'tabId',
   });
+  await waitFor(() => {
+    // Chart IDs are converted to numbers by the component via chartList.map(Number)
+    expect(onRefresh).toHaveBeenCalledWith([1, 2], true, 0, 'dashboard-id');
+  });
+});
+test('OAuth2RedirectMessage Component > ignores messages with a mismatched tab ID', () => {
+  render(setup());
+  simulateBroadcastMessage({
+    tabId: 'someOtherTab',
+  });
+  expect(reRunQuery).not.toHaveBeenCalled();
 });

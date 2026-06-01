@@ -80,171 +80,153 @@ const METRICS = [
     optionName: 'metric_6g7h8i9j0k_6g7h8i9j0k',
   },
 ];
-
-// eslint-disable-next-line no-restricted-globals -- TODO: Migrate from describe blocks
-describe('reducers', () => {
-  test('Does not set a control value if control does not exist', () => {
-    const newState = exploreReducer(
-      defaultState as unknown as ExploreState,
-      actions.setControlValue('NEW_FIELD', 'x', []) as AnyAction,
-    );
-    expect(newState.controls.NEW_FIELD).toBeUndefined();
-  });
-  test('setControlValue works as expected with a Select control', () => {
-    const newState = exploreReducer(
-      defaultState as unknown as ExploreState,
-      actions.setControlValue('y_axis_format', '$,.2f', []) as AnyAction,
-    );
-    expect(newState.controls.y_axis_format.value).toBe('$,.2f');
-    expect(newState.form_data.y_axis_format).toBe('$,.2f');
-  });
-  test('Keeps the column config when metric column positions are swapped', () => {
-    const mockedState = {
-      ...defaultState,
-      controls: {
-        ...defaultState.controls,
-        metrics: {
-          ...defaultState.controls.metrics,
-          value: METRICS,
-        },
-        column_config: {
-          ...defaultState.controls.column_config,
-          value: {
-            'AVG(b)': {
-              currencyFormat: {
-                symbolPosition: 'prefix',
-                symbol: 'USD',
-              },
-            },
-          },
-        },
-      },
-      form_data: {
-        ...defaultState.form_data,
-        metrics: METRICS,
-        column_config: {
-          'AVG(b)': {
-            currencyFormat: {
-              symbolPosition: 'prefix',
-              symbol: 'USD',
-            },
-          },
-        },
-      },
-    };
-
-    const swappedMetrics = [METRICS[1], METRICS[0]];
-    const newState = exploreReducer(
-      mockedState as unknown as ExploreState,
-      actions.setControlValue('metrics', swappedMetrics, []) as AnyAction,
-    );
-
-    const expectedColumnConfig = {
-      'AVG(b)': {
-        currencyFormat: {
-          symbolPosition: 'prefix',
-          symbol: 'USD',
-        },
-      },
-    };
-
-    expect(newState.controls.metrics.value).toStrictEqual(swappedMetrics);
-    expect(newState.form_data.metrics).toStrictEqual(swappedMetrics);
-    expect(newState.controls.column_config.value).toStrictEqual(
-      expectedColumnConfig,
-    );
-    expect(newState.form_data.column_config).toStrictEqual(
-      expectedColumnConfig,
-    );
-  });
-
-  test('Keeps the column config when metric column name is updated', () => {
-    const mockedState = {
-      ...defaultState,
-      controls: {
-        ...defaultState.controls,
-        metrics: {
-          ...defaultState.controls.metrics,
-          value: METRICS,
-        },
-        column_config: {
-          ...defaultState.controls.column_config,
-          value: {
-            'AVG(b)': {
-              currencyFormat: {
-                symbolPosition: 'prefix',
-                symbol: 'USD',
-              },
-            },
-          },
-        },
-      },
-      form_data: {
-        ...defaultState.form_data,
-        metrics: METRICS,
-        column_config: {
-          'AVG(b)': {
-            currencyFormat: {
-              symbolPosition: 'prefix',
-              symbol: 'USD',
-            },
-          },
-        },
-      },
-    };
-
-    const updatedMetrics = [
-      METRICS[0],
-      {
-        ...METRICS[1],
-        hasCustomLabel: true,
-        label: 'AVG of b',
-      },
-    ];
-
-    const newState = exploreReducer(
-      mockedState as unknown as ExploreState,
-      actions.setControlValue('metrics', updatedMetrics, []) as AnyAction,
-    );
-
-    const expectedColumnConfig = {
-      'AVG of b': {
-        currencyFormat: {
-          symbolPosition: 'prefix',
-          symbol: 'USD',
-        },
-      },
-    };
-    expect(newState.controls.metrics.value).toStrictEqual(updatedMetrics);
-    expect(newState.form_data.metrics).toStrictEqual(updatedMetrics);
-    expect(newState.form_data.column_config).toStrictEqual(
-      expectedColumnConfig,
-    );
-  });
-
-  test('setStashFormData works as expected with fieldNames', () => {
-    const newState = exploreReducer(
-      defaultState as unknown as ExploreState,
-      actions.setStashFormData(true, ['y_axis_format']) as AnyAction,
-    );
-    expect(newState.hiddenFormData).toEqual({
-      y_axis_format: defaultState.form_data.y_axis_format,
-    });
-    expect(newState.form_data.y_axis_format).toBeFalsy();
-    const updatedState = exploreReducer(
-      newState,
-      actions.setStashFormData(false, ['y_axis_format']) as AnyAction,
-    );
-    expect(updatedState.hiddenFormData!.y_axis_format).toBeFalsy();
-    expect(updatedState.form_data.y_axis_format).toEqual(
-      defaultState.form_data.y_axis_format,
-    );
-  });
+test('reducers > Does not set a control value if control does not exist', () => {
+  const newState = exploreReducer(
+    defaultState as unknown as ExploreState,
+    actions.setControlValue('NEW_FIELD', 'x', []) as AnyAction,
+  );
+  expect(newState.controls.NEW_FIELD).toBeUndefined();
 });
-
+test('reducers > setControlValue works as expected with a Select control', () => {
+  const newState = exploreReducer(
+    defaultState as unknown as ExploreState,
+    actions.setControlValue('y_axis_format', '$,.2f', []) as AnyAction,
+  );
+  expect(newState.controls.y_axis_format.value).toBe('$,.2f');
+  expect(newState.form_data.y_axis_format).toBe('$,.2f');
+});
+test('reducers > Keeps the column config when metric column positions are swapped', () => {
+  const mockedState = {
+    ...defaultState,
+    controls: {
+      ...defaultState.controls,
+      metrics: {
+        ...defaultState.controls.metrics,
+        value: METRICS,
+      },
+      column_config: {
+        ...defaultState.controls.column_config,
+        value: {
+          'AVG(b)': {
+            currencyFormat: {
+              symbolPosition: 'prefix',
+              symbol: 'USD',
+            },
+          },
+        },
+      },
+    },
+    form_data: {
+      ...defaultState.form_data,
+      metrics: METRICS,
+      column_config: {
+        'AVG(b)': {
+          currencyFormat: {
+            symbolPosition: 'prefix',
+            symbol: 'USD',
+          },
+        },
+      },
+    },
+  };
+  const swappedMetrics = [METRICS[1], METRICS[0]];
+  const newState = exploreReducer(
+    mockedState as unknown as ExploreState,
+    actions.setControlValue('metrics', swappedMetrics, []) as AnyAction,
+  );
+  const expectedColumnConfig = {
+    'AVG(b)': {
+      currencyFormat: {
+        symbolPosition: 'prefix',
+        symbol: 'USD',
+      },
+    },
+  };
+  expect(newState.controls.metrics.value).toStrictEqual(swappedMetrics);
+  expect(newState.form_data.metrics).toStrictEqual(swappedMetrics);
+  expect(newState.controls.column_config.value).toStrictEqual(
+    expectedColumnConfig,
+  );
+  expect(newState.form_data.column_config).toStrictEqual(expectedColumnConfig);
+});
+test('reducers > Keeps the column config when metric column name is updated', () => {
+  const mockedState = {
+    ...defaultState,
+    controls: {
+      ...defaultState.controls,
+      metrics: {
+        ...defaultState.controls.metrics,
+        value: METRICS,
+      },
+      column_config: {
+        ...defaultState.controls.column_config,
+        value: {
+          'AVG(b)': {
+            currencyFormat: {
+              symbolPosition: 'prefix',
+              symbol: 'USD',
+            },
+          },
+        },
+      },
+    },
+    form_data: {
+      ...defaultState.form_data,
+      metrics: METRICS,
+      column_config: {
+        'AVG(b)': {
+          currencyFormat: {
+            symbolPosition: 'prefix',
+            symbol: 'USD',
+          },
+        },
+      },
+    },
+  };
+  const updatedMetrics = [
+    METRICS[0],
+    {
+      ...METRICS[1],
+      hasCustomLabel: true,
+      label: 'AVG of b',
+    },
+  ];
+  const newState = exploreReducer(
+    mockedState as unknown as ExploreState,
+    actions.setControlValue('metrics', updatedMetrics, []) as AnyAction,
+  );
+  const expectedColumnConfig = {
+    'AVG of b': {
+      currencyFormat: {
+        symbolPosition: 'prefix',
+        symbol: 'USD',
+      },
+    },
+  };
+  expect(newState.controls.metrics.value).toStrictEqual(updatedMetrics);
+  expect(newState.form_data.metrics).toStrictEqual(updatedMetrics);
+  expect(newState.form_data.column_config).toStrictEqual(expectedColumnConfig);
+});
+test('reducers > setStashFormData works as expected with fieldNames', () => {
+  const newState = exploreReducer(
+    defaultState as unknown as ExploreState,
+    actions.setStashFormData(true, ['y_axis_format']) as AnyAction,
+  );
+  expect(newState.hiddenFormData).toEqual({
+    y_axis_format: defaultState.form_data.y_axis_format,
+  });
+  expect(newState.form_data.y_axis_format).toBeFalsy();
+  const updatedState = exploreReducer(
+    newState,
+    actions.setStashFormData(false, ['y_axis_format']) as AnyAction,
+  );
+  expect(updatedState.hiddenFormData!.y_axis_format).toBeFalsy();
+  expect(updatedState.form_data.y_axis_format).toEqual(
+    defaultState.form_data.y_axis_format,
+  );
+});
 test('fetchCompatibility ignores stale async responses', async () => {
   const dispatch = jest.fn();
-
   let resolveFirst: (value: {
     json: {
       result: {
@@ -261,7 +243,6 @@ test('fetchCompatibility ignores stale async responses', async () => {
       };
     };
   }) => void;
-
   const firstPromise = new Promise<{
     json: {
       result: {
@@ -282,12 +263,10 @@ test('fetchCompatibility ignores stale async responses', async () => {
   }>(resolve => {
     resolveSecond = resolve;
   });
-
   const postSpy = jest.spyOn(SupersetClient, 'post');
   postSpy
     .mockImplementationOnce(() => firstPromise as never)
     .mockImplementationOnce(() => secondPromise as never);
-
   const firstThunk = actions.fetchCompatibility(
     'semantic_view',
     7,
@@ -300,7 +279,6 @@ test('fetchCompatibility ignores stale async responses', async () => {
     ['m2'],
     ['d2'],
   )(dispatch as any);
-
   resolveSecond!({
     json: {
       result: {
@@ -310,7 +288,6 @@ test('fetchCompatibility ignores stale async responses', async () => {
     },
   });
   await secondThunk;
-
   resolveFirst!({
     json: {
       result: {
@@ -320,14 +297,12 @@ test('fetchCompatibility ignores stale async responses', async () => {
     },
   });
   await firstThunk;
-
   const compatibilityActions = dispatch.mock.calls
     .map(call => call[0])
     .filter((action: AnyAction) => action.type === actions.SET_COMPATIBILITY);
   const successfulActions = compatibilityActions.filter(
     (action: AnyAction) => action.compatibilityLoading === false,
   );
-
   expect(successfulActions).toContainEqual(
     expect.objectContaining({
       compatibleMetrics: ['m2'],
@@ -342,6 +317,5 @@ test('fetchCompatibility ignores stale async responses', async () => {
       compatibilityLoading: false,
     }),
   );
-
   postSpy.mockRestore();
 });

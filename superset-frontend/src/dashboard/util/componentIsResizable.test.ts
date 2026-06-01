@@ -39,20 +39,22 @@ const notResizable = [
   TABS_TYPE,
   TAB_TYPE,
 ];
-
 const resizable = [COLUMN_TYPE, CHART_TYPE, MARKDOWN_TYPE];
-
-// eslint-disable-next-line no-restricted-globals -- TODO: Migrate from describe blocks
-describe('componentIsResizable', () => {
-  resizable.forEach(type => {
-    test(`should return true for ${type}`, () => {
-      expect(componentIsResizable({ type })).toBe(true);
-    });
+resizable.forEach(type => {
+  test(`should return true for ${type}`, () => {
+    expect(
+      componentIsResizable({
+        type,
+      }),
+    ).toBe(true);
   });
-
-  notResizable.forEach(type => {
-    test(`should return false for ${type}`, () => {
-      expect(componentIsResizable({ type })).toBe(false);
-    });
+});
+notResizable.forEach(type => {
+  test(`should return false for ${type}`, () => {
+    expect(
+      componentIsResizable({
+        type,
+      }),
+    ).toBe(false);
   });
 });

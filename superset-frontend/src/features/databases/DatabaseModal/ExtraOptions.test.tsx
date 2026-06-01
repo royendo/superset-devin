@@ -25,7 +25,6 @@ import {
 } from 'spec/helpers/testing-library';
 import { t } from '@apache-superset/core/translation';
 import * as ace from 'ace-builds';
-
 import ExtraOptions from './ExtraOptions';
 import { DatabaseObject } from '../types';
 
@@ -44,7 +43,9 @@ const defaultDb = {
     cost_estimate_enabled: false,
     allows_virtual_table_explore: true,
     disable_data_preview: false,
-    schema_options: { expand_rows: false },
+    schema_options: {
+      expand_rows: false,
+    },
     metadata_cache_timeout: {
       schema_cache_timeout: 600,
       table_cache_timeout: 1200,
@@ -59,182 +60,187 @@ const defaultDb = {
     supports_file_upload: true,
     supports_dynamic_catalog: true,
   },
-  configuration_method: '', // added dummy value for configuration_method
-  database_name: 'Test Database', // added dummy value for database_name
-  driver: 'sqlite', // added dummy value for driver
-  id: 1, // added dummy value for id
-  sqlalchemy_uri: 'sqlite:///:memory:', // added dummy value for sqlalchemy_uri
+  configuration_method: '',
+  // added dummy value for configuration_method
+  database_name: 'Test Database',
+  // added dummy value for database_name
+  driver: 'sqlite',
+  // added dummy value for driver
+  id: 1,
+  // added dummy value for id
+  sqlalchemy_uri: 'sqlite:///:memory:',
+  // added dummy value for sqlalchemy_uri
   parameters: {}, // added dummy value for parameters
 };
+const onInputChange = jest.fn();
+const onTextChange = jest.fn();
+const onEditorChange = jest.fn();
+const onExtraInputChange = jest.fn();
+const onExtraEditorChange = jest.fn();
+const renderComponent = (dbProps = defaultDb, extension = undefined) =>
+  render(
+    <ExtraOptions
+      db={dbProps as unknown as DatabaseObject}
+      onInputChange={onInputChange}
+      onTextChange={onTextChange}
+      onEditorChange={onEditorChange}
+      onExtraInputChange={onExtraInputChange}
+      onExtraEditorChange={onExtraEditorChange}
+      extraExtension={extension}
+    />,
+  );
+test('ExtraOptions Component > renders all main panels', () => {
+  jest.clearAllMocks();
+  renderComponent();
+  expect(screen.getByText(t('SQL Lab'))).toBeInTheDocument();
+  expect(screen.getByText(t('Performance'))).toBeInTheDocument();
+  expect(screen.getByText(t('Security'))).toBeInTheDocument();
+  expect(screen.getByText(t('Other'))).toBeInTheDocument();
+});
+test('ExtraOptions Component > calls onInputChange when "Expose database in SQL Lab" checkbox is clicked', () => {
+  jest.clearAllMocks();
+  renderComponent();
+  const sqlLabText = screen.getByText(t('SQL Lab'));
+  fireEvent.click(sqlLabText);
+  const checkbox = screen.getByLabelText(t('Expose database in SQL Lab'));
+  fireEvent.click(checkbox);
+  expect(onInputChange).toHaveBeenCalled();
+});
+test('ExtraOptions Component > calls onExtraInputChange when "Enable query cost estimation" checkbox is clicked', () => {
+  jest.clearAllMocks();
+  renderComponent();
+  const sqlLabText = screen.getByText(t('SQL Lab'));
+  fireEvent.click(sqlLabText);
+  const checkbox = screen.getByLabelText(t('Enable query cost estimation'));
+  fireEvent.click(checkbox);
+  expect(onExtraInputChange).toHaveBeenCalled();
+});
+test('ExtraOptions Component > calls onExtraEditorChange when metadata_params json editor changes', async () => {
+  jest.clearAllMocks();
+  renderComponent();
 
-// eslint-disable-next-line no-restricted-globals -- TODO: Migrate from describe blocks
-describe('ExtraOptions Component', () => {
-  const onInputChange = jest.fn();
-  const onTextChange = jest.fn();
-  const onEditorChange = jest.fn();
-  const onExtraInputChange = jest.fn();
-  const onExtraEditorChange = jest.fn();
+  // Click to open the editor tab/section
+  // Click to open the editor tab/section
+  const otherHeader = screen.getByText(t('Other'));
+  fireEvent.click(otherHeader);
 
-  const renderComponent = (dbProps = defaultDb, extension = undefined) =>
-    render(
-      <ExtraOptions
-        db={dbProps as unknown as DatabaseObject}
-        onInputChange={onInputChange}
-        onTextChange={onTextChange}
-        onEditorChange={onEditorChange}
-        onExtraInputChange={onExtraInputChange}
-        onExtraEditorChange={onExtraEditorChange}
-        extraExtension={extension}
-      />,
-    );
-
-  beforeEach(() => {
-    jest.clearAllMocks();
+  // Wait for Ace to initialize (in case it's async)
+  // Wait for Ace to initialize (in case it's async)
+  await waitFor(() => {
+    expect(document.querySelector('#metadata_params')).toBeInTheDocument();
   });
 
-  test('renders all main panels', () => {
-    renderComponent();
-
-    expect(screen.getByText(t('SQL Lab'))).toBeInTheDocument();
-    expect(screen.getByText(t('Performance'))).toBeInTheDocument();
-    expect(screen.getByText(t('Security'))).toBeInTheDocument();
-    expect(screen.getByText(t('Other'))).toBeInTheDocument();
+  // Grab editor instance by ID or name
+  // Grab editor instance by ID or name
+  const editorInstance = ace.edit('metadata_params');
+  act(() => {
+    editorInstance.setValue('{"key":"value"}');
+  });
+  expect(onExtraEditorChange).toHaveBeenCalledWith({
+    json: '{"key":"value"}',
+    name: 'metadata_params',
+  });
+  act(() => {
+    editorInstance.setValue('foo');
+  });
+  expect(onExtraEditorChange).toHaveBeenCalledWith({
+    json: 'foo',
+    name: 'metadata_params',
   });
 
-  test('calls onInputChange when "Expose database in SQL Lab" checkbox is clicked', () => {
-    renderComponent();
-    const sqlLabText = screen.getByText(t('SQL Lab'));
-    fireEvent.click(sqlLabText);
-
-    const checkbox = screen.getByLabelText(t('Expose database in SQL Lab'));
-    fireEvent.click(checkbox);
-    expect(onInputChange).toHaveBeenCalled();
+  // it accepts invalid json strings
+  // it accepts invalid json strings
+  act(() => {
+    editorInstance.setValue('{"key":"value');
   });
-
-  test('calls onExtraInputChange when "Enable query cost estimation" checkbox is clicked', () => {
-    renderComponent();
-    const sqlLabText = screen.getByText(t('SQL Lab'));
-    fireEvent.click(sqlLabText);
-    const checkbox = screen.getByLabelText(t('Enable query cost estimation'));
-    fireEvent.click(checkbox);
-    expect(onExtraInputChange).toHaveBeenCalled();
+  expect(onExtraEditorChange).toHaveBeenCalledWith({
+    json: '{"key":"value',
+    name: 'metadata_params',
   });
-
-  test('calls onExtraEditorChange when metadata_params json editor changes', async () => {
-    renderComponent();
-
-    // Click to open the editor tab/section
-    const otherHeader = screen.getByText(t('Other'));
-    fireEvent.click(otherHeader);
-
-    // Wait for Ace to initialize (in case it's async)
-    await waitFor(() => {
-      expect(document.querySelector('#metadata_params')).toBeInTheDocument();
-    });
-
-    // Grab editor instance by ID or name
-    const editorInstance = ace.edit('metadata_params');
-
-    act(() => {
-      editorInstance.setValue('{"key":"value"}');
-    });
-
-    expect(onExtraEditorChange).toHaveBeenCalledWith({
-      json: '{"key":"value"}',
-      name: 'metadata_params',
-    });
-
-    act(() => {
-      editorInstance.setValue('foo');
-    });
-
-    expect(onExtraEditorChange).toHaveBeenCalledWith({
-      json: 'foo',
-      name: 'metadata_params',
-    });
-
-    // it accepts invalid json strings
-    act(() => {
-      editorInstance.setValue('{"key":"value');
-    });
-
-    expect(onExtraEditorChange).toHaveBeenCalledWith({
-      json: '{"key":"value',
-      name: 'metadata_params',
-    });
+});
+test('ExtraOptions Component > calls onTextChange when server certificate textarea is changed', () => {
+  jest.clearAllMocks();
+  renderComponent();
+  // Click to open the security tab/section
+  // Click to open the security tab/section
+  const securityHeader = screen.getByText(t('Security'));
+  fireEvent.click(securityHeader);
+  const textarea = screen.getByPlaceholderText(t('Enter CA_BUNDLE'));
+  fireEvent.change(textarea, {
+    target: {
+      value: 'new cert',
+    },
   });
-
-  test('calls onTextChange when server certificate textarea is changed', () => {
-    renderComponent();
-    // Click to open the security tab/section
-    const securityHeader = screen.getByText(t('Security'));
-    fireEvent.click(securityHeader);
-
-    const textarea = screen.getByPlaceholderText(t('Enter CA_BUNDLE'));
-    fireEvent.change(textarea, { target: { value: 'new cert' } });
-    expect(onTextChange).toHaveBeenCalled();
+  expect(onTextChange).toHaveBeenCalled();
+});
+test('ExtraOptions Component > handles input change for schema cache timeout', () => {
+  jest.clearAllMocks();
+  renderComponent();
+  const performanceHeader = screen.getByText(t('Performance'));
+  fireEvent.click(performanceHeader);
+  const input = screen.getByTestId('schema-cache-timeout-test');
+  fireEvent.change(input, {
+    target: {
+      value: '500',
+    },
   });
-
-  test('handles input change for schema cache timeout', () => {
-    renderComponent();
-    const performanceHeader = screen.getByText(t('Performance'));
-    fireEvent.click(performanceHeader);
-    const input = screen.getByTestId('schema-cache-timeout-test');
-    fireEvent.change(input, { target: { value: '500' } });
-    expect(onExtraInputChange).toHaveBeenCalled();
+  expect(onExtraInputChange).toHaveBeenCalled();
+});
+test('ExtraOptions Component > handles input change for table cache timeout', () => {
+  jest.clearAllMocks();
+  renderComponent();
+  const performanceHeader = screen.getByText(t('Performance'));
+  fireEvent.click(performanceHeader);
+  const input = screen.getByTestId('table-cache-timeout-test');
+  fireEvent.change(input, {
+    target: {
+      value: '1000',
+    },
   });
-
-  test('handles input change for table cache timeout', () => {
-    renderComponent();
-    const performanceHeader = screen.getByText(t('Performance'));
-    fireEvent.click(performanceHeader);
-    const input = screen.getByTestId('table-cache-timeout-test');
-    fireEvent.change(input, { target: { value: '1000' } });
-    expect(onExtraInputChange).toHaveBeenCalled();
+  expect(onExtraInputChange).toHaveBeenCalled();
+});
+test('ExtraOptions Component > renders the collaps tab correctly and resets to default tab after closing', () => {
+  jest.clearAllMocks();
+  const { rerender } = renderComponent();
+  const sqlLabTab = screen.getByRole('tab', {
+    name: /SQL Lab./i,
   });
+  expect(sqlLabTab).toHaveAttribute('aria-expanded', 'false');
+  fireEvent.click(sqlLabTab);
+  expect(sqlLabTab).toHaveAttribute('aria-expanded', 'true');
+  const customDb = {
+    ...defaultDb,
+    expose_in_sqllab: false,
+  };
+  rerender(
+    <ExtraOptions
+      db={customDb as unknown as DatabaseObject}
+      onInputChange={onInputChange}
+      onTextChange={onTextChange}
+      onEditorChange={onEditorChange}
+      onExtraInputChange={onExtraInputChange}
+      onExtraEditorChange={onExtraEditorChange}
+      extraExtension={undefined}
+    />,
+  );
+  expect(sqlLabTab).toHaveAttribute('aria-expanded', 'false');
+});
+test('ExtraOptions Component > all collapse panels should expand when clicking anywhere on the header', () => {
+  jest.clearAllMocks();
+  renderComponent();
+  const allPanelTabs = screen.getAllByRole('tab');
+  expect(allPanelTabs.length).toBeGreaterThanOrEqual(4); // At least 4 main panels
 
-  test('renders the collaps tab correctly and resets to default tab after closing', () => {
-    const { rerender } = renderComponent();
-    const sqlLabTab = screen.getByRole('tab', {
-      name: /SQL Lab./i,
-    });
+  // At least 4 main panels
 
-    expect(sqlLabTab).toHaveAttribute('aria-expanded', 'false');
-    fireEvent.click(sqlLabTab);
-    expect(sqlLabTab).toHaveAttribute('aria-expanded', 'true');
-    const customDb = {
-      ...defaultDb,
-      expose_in_sqllab: false,
-    };
-
-    rerender(
-      <ExtraOptions
-        db={customDb as unknown as DatabaseObject}
-        onInputChange={onInputChange}
-        onTextChange={onTextChange}
-        onEditorChange={onEditorChange}
-        onExtraInputChange={onExtraInputChange}
-        onExtraEditorChange={onExtraEditorChange}
-        extraExtension={undefined}
-      />,
-    );
-    expect(sqlLabTab).toHaveAttribute('aria-expanded', 'false');
-  });
-
-  test('all collapse panels should expand when clicking anywhere on the header', () => {
-    renderComponent();
-    const allPanelTabs = screen.getAllByRole('tab');
-    expect(allPanelTabs.length).toBeGreaterThanOrEqual(4); // At least 4 main panels
-
-    allPanelTabs.forEach(panelTab => {
-      // Initially should be collapsed
-      expect(panelTab).toHaveAttribute('aria-expanded', 'false');
-      // Click on the panel tab (entire header should be clickable)
-      fireEvent.click(panelTab);
-      expect(panelTab).toHaveAttribute('aria-expanded', 'true');
-      fireEvent.click(panelTab);
-      // Panel should collapse back
-      expect(panelTab).toHaveAttribute('aria-expanded', 'false');
-    });
+  allPanelTabs.forEach(panelTab => {
+    // Initially should be collapsed
+    expect(panelTab).toHaveAttribute('aria-expanded', 'false');
+    // Click on the panel tab (entire header should be clickable)
+    fireEvent.click(panelTab);
+    expect(panelTab).toHaveAttribute('aria-expanded', 'true');
+    fireEvent.click(panelTab);
+    // Panel should collapse back
+    expect(panelTab).toHaveAttribute('aria-expanded', 'false');
   });
 });

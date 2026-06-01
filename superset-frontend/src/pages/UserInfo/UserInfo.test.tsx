@@ -34,9 +34,7 @@ import { UserWithPermissionsAndRoles } from 'src/types/bootstrapTypes';
 
 const mockStore = configureStore([thunk]);
 const store = mockStore({});
-
 const meEndpoint = 'glob:*/api/v1/me/';
-
 const mockUser: UserWithPermissionsAndRoles = {
   userId: 1,
   firstName: 'John',
@@ -59,86 +57,105 @@ const mockUser: UserWithPermissionsAndRoles = {
     datasource_access: ['examples.babynames', 'examples.world_health'],
   },
 };
-
-// eslint-disable-next-line no-restricted-globals -- TODO: Migrate from describe blocks
-describe('UserInfo', () => {
-  const renderPage = async (user: UserWithPermissionsAndRoles = mockUser) =>
-    act(async () => {
-      render(
-        <MemoryRouter>
-          <QueryParamProvider adapter={ReactRouter5Adapter}>
-            <UserInfo user={user} />
-          </QueryParamProvider>
-        </MemoryRouter>,
-        { useRedux: true, store },
-      );
-    });
-
-  beforeEach(() => {
-    fetchMock.clearHistory().removeRoutes();
-    fetchMock.get(meEndpoint, {
-      result: {
-        ...mockUser,
-        first_name: 'John',
-        last_name: 'Doe',
+const renderPage = async (user: UserWithPermissionsAndRoles = mockUser) =>
+  act(async () => {
+    render(
+      <MemoryRouter>
+        <QueryParamProvider adapter={ReactRouter5Adapter}>
+          <UserInfo user={user} />
+        </QueryParamProvider>
+      </MemoryRouter>,
+      {
+        useRedux: true,
+        store,
       },
-    });
+    );
   });
-
-  afterEach(() => {
-    fetchMock.clearHistory().removeRoutes();
+test('UserInfo > renders the user info page', async () => {
+  fetchMock.clearHistory().removeRoutes();
+  fetchMock.get(meEndpoint, {
+    result: {
+      ...mockUser,
+      first_name: 'John',
+      last_name: 'Doe',
+    },
   });
-
-  test('renders the user info page', async () => {
-    await renderPage();
-
-    expect(
-      await screen.findByText('Your user information'),
-    ).toBeInTheDocument();
-    expect(screen.getByText('johndoe')).toBeInTheDocument();
-    expect(screen.getByText('Yes')).toBeInTheDocument();
-    expect(screen.getByText('Admin')).toBeInTheDocument();
-    expect(screen.getByText('Engineering, Analytics')).toBeInTheDocument();
-    expect(screen.getByText('12')).toBeInTheDocument();
-    expect(await screen.findByText('John')).toBeInTheDocument();
-    expect(screen.getByText('Doe')).toBeInTheDocument();
-    expect(screen.getByText('john@example.com')).toBeInTheDocument();
+  await renderPage();
+  expect(await screen.findByText('Your user information')).toBeInTheDocument();
+  expect(screen.getByText('johndoe')).toBeInTheDocument();
+  expect(screen.getByText('Yes')).toBeInTheDocument();
+  expect(screen.getByText('Admin')).toBeInTheDocument();
+  expect(screen.getByText('Engineering, Analytics')).toBeInTheDocument();
+  expect(screen.getByText('12')).toBeInTheDocument();
+  expect(await screen.findByText('John')).toBeInTheDocument();
+  expect(screen.getByText('Doe')).toBeInTheDocument();
+  expect(screen.getByText('john@example.com')).toBeInTheDocument();
+  fetchMock.clearHistory().removeRoutes();
+});
+test('UserInfo > renders "None" when the user has no groups', async () => {
+  fetchMock.clearHistory().removeRoutes();
+  fetchMock.get(meEndpoint, {
+    result: {
+      ...mockUser,
+      first_name: 'John',
+      last_name: 'Doe',
+    },
   });
-
-  test('renders "None" when the user has no groups', async () => {
-    await renderPage({ ...mockUser, groups: [] });
-
-    expect(await screen.findByText('Groups')).toBeInTheDocument();
-    expect(screen.getByText('None')).toBeInTheDocument();
+  await renderPage({
+    ...mockUser,
+    groups: [],
   });
-
-  test('calls the /me endpoint on mount', async () => {
-    await renderPage();
-    await waitFor(() => {
-      expect(fetchMock.callHistory.called(meEndpoint)).toBe(true);
-    });
+  expect(await screen.findByText('Groups')).toBeInTheDocument();
+  expect(screen.getByText('None')).toBeInTheDocument();
+  fetchMock.clearHistory().removeRoutes();
+});
+test('UserInfo > calls the /me endpoint on mount', async () => {
+  fetchMock.clearHistory().removeRoutes();
+  fetchMock.get(meEndpoint, {
+    result: {
+      ...mockUser,
+      first_name: 'John',
+      last_name: 'Doe',
+    },
   });
-
-  test('opens the reset password modal on button click', async () => {
-    await renderPage();
-
-    const button = await screen.findByTestId('reset-password-button');
-    await act(async () => {
-      fireEvent.click(button);
-    });
-
-    expect(await screen.findByText(/Reset password/i)).toBeInTheDocument();
+  await renderPage();
+  await waitFor(() => {
+    expect(fetchMock.callHistory.called(meEndpoint)).toBe(true);
   });
-
-  test('opens the edit user modal on button click', async () => {
-    await renderPage();
-
-    const button = await screen.findByTestId('edit-user-button');
-    await act(async () => {
-      fireEvent.click(button);
-    });
-
-    const modals = await screen.findAllByText(/Edit user/i);
-    expect(modals.length).toBeGreaterThan(0);
+  fetchMock.clearHistory().removeRoutes();
+});
+test('UserInfo > opens the reset password modal on button click', async () => {
+  fetchMock.clearHistory().removeRoutes();
+  fetchMock.get(meEndpoint, {
+    result: {
+      ...mockUser,
+      first_name: 'John',
+      last_name: 'Doe',
+    },
   });
+  await renderPage();
+  const button = await screen.findByTestId('reset-password-button');
+  await act(async () => {
+    fireEvent.click(button);
+  });
+  expect(await screen.findByText(/Reset password/i)).toBeInTheDocument();
+  fetchMock.clearHistory().removeRoutes();
+});
+test('UserInfo > opens the edit user modal on button click', async () => {
+  fetchMock.clearHistory().removeRoutes();
+  fetchMock.get(meEndpoint, {
+    result: {
+      ...mockUser,
+      first_name: 'John',
+      last_name: 'Doe',
+    },
+  });
+  await renderPage();
+  const button = await screen.findByTestId('edit-user-button');
+  await act(async () => {
+    fireEvent.click(button);
+  });
+  const modals = await screen.findAllByText(/Edit user/i);
+  expect(modals.length).toBeGreaterThan(0);
+  fetchMock.clearHistory().removeRoutes();
 });

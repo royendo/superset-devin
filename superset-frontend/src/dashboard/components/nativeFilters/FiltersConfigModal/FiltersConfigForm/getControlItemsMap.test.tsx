@@ -40,9 +40,18 @@ jest.mock('./ColumnSelect', () => ({
     filterValues: (column: any) => boolean;
   }) => {
     const columns = [
-      { name: 'col1', filterable: true },
-      { name: 'col2', filterable: false },
-      { name: 'col3', filterable: true },
+      {
+        name: 'col1',
+        filterable: true,
+      },
+      {
+        name: 'col2',
+        filterable: false,
+      },
+      {
+        name: 'col3',
+        filterable: true,
+      },
     ];
     return (
       <>
@@ -53,7 +62,6 @@ jest.mock('./ColumnSelect', () => ({
     );
   },
 }));
-
 const formMock: FormInstance = {
   focusField: () => {},
   getFieldWarning: () => [],
@@ -74,7 +82,6 @@ const formMock: FormInstance = {
   validateFields: () => Promise.resolve(),
   submit: () => {},
 };
-
 const filterMock: Filter = {
   cascadeParentIds: [],
   defaultDataMask: {},
@@ -90,7 +97,6 @@ const filterMock: Filter = {
   type: NativeFilterType.NativeFilter,
   description: '',
 };
-
 const createProps = (): ControlItemsProps => ({
   expanded: false,
   datasetId: 1,
@@ -102,19 +108,28 @@ const createProps = (): ControlItemsProps => ({
   filterType: 'filterType',
   formChanged: jest.fn(),
 });
-
 const createControlItems = () => [
   null,
   false,
   {},
-  { name: 'name_1', config: { renderTrigger: true, resetConfig: true } },
-  { name: 'groupby', config: { multiple: true, required: false } },
+  {
+    name: 'name_1',
+    config: {
+      renderTrigger: true,
+      resetConfig: true,
+    },
+  },
+  {
+    name: 'groupby',
+    config: {
+      multiple: true,
+      required: false,
+    },
+  },
 ];
-
 beforeEach(() => {
   jest.clearAllMocks();
 });
-
 function renderControlItems(
   controlItemsMap: ReturnType<typeof getControlItemsMap>,
 ) {
@@ -124,14 +139,12 @@ function renderControlItems(
     </>,
   );
 }
-
 test('Should render null when has no "formFilter"', () => {
   const props = createProps();
   const controlItemsMap = getControlItemsMap(props);
   const { container } = renderControlItems(controlItemsMap);
   expect(container.children).toHaveLength(0);
 });
-
 test('Should render null when has no "formFilter.filterType" is falsy value', () => {
   const props = createProps();
   const controlItemsMap = getControlItemsMap({
@@ -141,7 +154,6 @@ test('Should render null when has no "formFilter.filterType" is falsy value', ()
   const { container } = renderControlItems(controlItemsMap);
   expect(container.children).toHaveLength(0);
 });
-
 test('Should render null empty when "getControlItems" return []', () => {
   const props = createProps();
   (getControlItems as jest.Mock).mockReturnValue([]);
@@ -149,39 +161,53 @@ test('Should render null empty when "getControlItems" return []', () => {
   const { container } = renderControlItems(controlItemsMap);
   expect(container.children).toHaveLength(0);
 });
-
 test('Should render null empty when "getControlItems" return enableSingleValue', () => {
   const props = createProps();
   (getControlItems as jest.Mock).mockReturnValue([
-    { name: 'enableSingleValue', config: { renderTrigger: true } },
+    {
+      name: 'enableSingleValue',
+      config: {
+        renderTrigger: true,
+      },
+    },
   ]);
   const controlItemsMap = getControlItemsMap(props);
   const { container } = renderControlItems(controlItemsMap);
   expect(container.children).toHaveLength(0);
 });
-
 test('Should render null empty when "controlItems" are falsy', () => {
   const props = createProps();
-  const controlItems = [null, false, {}, { config: { renderTrigger: false } }];
+  const controlItems = [
+    null,
+    false,
+    {},
+    {
+      config: {
+        renderTrigger: false,
+      },
+    },
+  ];
   (getControlItems as jest.Mock).mockReturnValue(controlItems);
   const controlItemsMap = getControlItemsMap(props);
   const { container } = renderControlItems(controlItemsMap);
   expect(container.children).toHaveLength(0);
 });
-
 test('Should render ControlItems', () => {
   const props = createProps();
-
   const controlItems = [
     ...createControlItems(),
-    { name: 'name_2', config: { renderTrigger: true } },
+    {
+      name: 'name_2',
+      config: {
+        renderTrigger: true,
+      },
+    },
   ];
   (getControlItems as jest.Mock).mockReturnValue(controlItems);
   const controlItemsMap = getControlItemsMap(props);
   renderControlItems(controlItemsMap);
   expect(screen.getAllByRole('checkbox')).toHaveLength(2);
 });
-
 test('Clicking on checkbox', () => {
   const props = createProps();
   (getControlItems as jest.Mock).mockReturnValue(createControlItems());
@@ -193,11 +219,16 @@ test('Clicking on checkbox', () => {
   expect(setNativeFilterFieldValues).toHaveBeenCalled();
   expect(props.forceUpdate).toHaveBeenCalled();
 });
-
 test('Clicking on checkbox when resetConfig:false', () => {
   const props = createProps();
   (getControlItems as jest.Mock).mockReturnValue([
-    { name: 'name_1', config: { renderTrigger: true, resetConfig: false } },
+    {
+      name: 'name_1',
+      config: {
+        renderTrigger: true,
+        resetConfig: false,
+      },
+    },
   ]);
   const controlItemsMap = getControlItemsMap(props);
   renderControlItems(controlItemsMap);
@@ -207,45 +238,57 @@ test('Clicking on checkbox when resetConfig:false', () => {
   expect(props.forceUpdate).toHaveBeenCalled();
   expect(setNativeFilterFieldValues).not.toHaveBeenCalled();
 });
-
-// eslint-disable-next-line no-restricted-globals -- TODO: Migrate from describe blocks
-describe('ColumnSelect filterValues behavior', () => {
-  beforeEach(() => {
-    (getControlItems as jest.Mock).mockReturnValue([
-      {
-        name: 'groupby',
-        config: { label: 'Column', multiple: false, required: false },
+test('ColumnSelect filterValues behavior > only renders filterable columns when doesColumnMatchFilterType returns true', () => {
+  (getControlItems as jest.Mock).mockReturnValue([
+    {
+      name: 'groupby',
+      config: {
+        label: 'Column',
+        multiple: false,
+        required: false,
       },
-    ]);
-  });
-
-  test('only renders filterable columns when doesColumnMatchFilterType returns true', () => {
-    (doesColumnMatchFilterType as jest.Mock).mockReturnValue(true);
-    const props = {
-      ...createProps(),
-      formFilter: { filterType: 'filterType' },
-    };
-    // @ts-expect-error: bypass incomplete formFilter type for test
-    const element = getControlItemsMap(props).mainControlItems.groupby
-      .element as React.ReactElement;
-    render(element);
-    expect(screen.getByText('col1')).toBeInTheDocument();
-    expect(screen.getByText('col3')).toBeInTheDocument();
-    expect(screen.queryByText('col2')).not.toBeInTheDocument();
-  });
-
-  test('renders no columns when doesColumnMatchFilterType returns false', () => {
-    (doesColumnMatchFilterType as jest.Mock).mockReturnValue(false);
-    const props = {
-      ...createProps(),
-      formFilter: { filterType: 'filterType' },
-    };
-    // @ts-expect-error: bypass incomplete formFilter type for test
-    const element = getControlItemsMap(props).mainControlItems.groupby
-      .element as React.ReactElement;
-    render(element);
-    expect(screen.queryByText('col1')).not.toBeInTheDocument();
-    expect(screen.queryByText('col3')).not.toBeInTheDocument();
-    expect(screen.queryByText('col2')).not.toBeInTheDocument();
-  });
+    },
+  ]);
+  (doesColumnMatchFilterType as jest.Mock).mockReturnValue(true);
+  const props = {
+    ...createProps(),
+    formFilter: {
+      filterType: 'filterType',
+    },
+  };
+  // @ts-expect-error: bypass incomplete formFilter type for test
+  // @ts-expect-error: bypass incomplete formFilter type for test
+  const element = getControlItemsMap(props).mainControlItems.groupby
+    .element as React.ReactElement;
+  render(element);
+  expect(screen.getByText('col1')).toBeInTheDocument();
+  expect(screen.getByText('col3')).toBeInTheDocument();
+  expect(screen.queryByText('col2')).not.toBeInTheDocument();
+});
+test('ColumnSelect filterValues behavior > renders no columns when doesColumnMatchFilterType returns false', () => {
+  (getControlItems as jest.Mock).mockReturnValue([
+    {
+      name: 'groupby',
+      config: {
+        label: 'Column',
+        multiple: false,
+        required: false,
+      },
+    },
+  ]);
+  (doesColumnMatchFilterType as jest.Mock).mockReturnValue(false);
+  const props = {
+    ...createProps(),
+    formFilter: {
+      filterType: 'filterType',
+    },
+  };
+  // @ts-expect-error: bypass incomplete formFilter type for test
+  // @ts-expect-error: bypass incomplete formFilter type for test
+  const element = getControlItemsMap(props).mainControlItems.groupby
+    .element as React.ReactElement;
+  render(element);
+  expect(screen.queryByText('col1')).not.toBeInTheDocument();
+  expect(screen.queryByText('col3')).not.toBeInTheDocument();
+  expect(screen.queryByText('col2')).not.toBeInTheDocument();
 });

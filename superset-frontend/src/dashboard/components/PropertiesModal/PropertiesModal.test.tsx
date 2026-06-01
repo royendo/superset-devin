@@ -31,7 +31,6 @@ import PropertiesModal from '.';
 
 // Increase timeout for CI environment
 jest.setTimeout(60000);
-
 jest.mock('@superset-ui/core', () => ({
   ...jest.requireActual('@superset-ui/core'),
   isFeatureEnabled: jest.fn(),
@@ -41,17 +40,13 @@ jest.mock('@superset-ui/core', () => ({
     getDefaultKey: () => 'supersetColors',
   })),
 }));
-
 const mockedIsFeatureEnabled = isFeatureEnabled as jest.Mock;
-
 const spyColorSchemeSelect = jest.spyOn(ColorSchemeSelect, 'default');
 const mockedJsonMetadata =
   '{"timed_refresh_immune_slices": [], "expanded_slices": {}, "refresh_frequency": 0, "default_filters": "{}", "color_scheme": "supersetColors", "label_colors": {"0": "#D3B3DA", "1": "#9EE5E5", "0. Pre-clinical": "#1FA8C9", "2. Phase II or Combined I/II": "#454E7C", "1. Phase I": "#5AC189", "3. Phase III": "#FF7F44", "4. Authorized": "#666666", "root": "#1FA8C9", "Protein subunit": "#454E7C", "Phase II": "#5AC189", "Pre-clinical": "#FF7F44", "Phase III": "#666666", "Phase I": "#E04355", "Phase I/II": "#FCC700", "Inactivated virus": "#A868B7", "Virus-like particle": "#3CCCCB", "Replicating bacterial vector": "#A38F79", "DNA-based": "#8FD3E4", "RNA-based vaccine": "#A1A6BD", "Authorized": "#ACE1C4", "Non-replicating viral vector": "#FEC0A1", "Replicating viral vector": "#B2B2B2", "Unknown": "#EFA1AA", "Live attenuated virus": "#FDE380", "COUNT(*)": "#D1C6BC"}, "filter_scopes": {"358": {"Country_Name": {"scope": ["ROOT_ID"], "immune": []}, "Product_Category": {"scope": ["ROOT_ID"], "immune": []}, "Clinical Stage": {"scope": ["ROOT_ID"], "immune": []}}}}';
-
 spyColorSchemeSelect.mockImplementation(
   () => (<div>ColorSchemeSelect</div>) as any,
 );
-
 fetchMock.get(
   'http://localhost/api/v1/dashboard/related/roles?q=(filter:%27%27,page:0,page_size:100)',
   {
@@ -87,7 +82,6 @@ fetchMock.get(
     },
   },
 );
-
 fetchMock.get(
   'http://localhost/api/v1/dashboard/related/owners?q=(filter:%27%27,page:0,page_size:100)',
   {
@@ -97,18 +91,21 @@ fetchMock.get(
         {
           text: 'Superset Admin',
           value: 1,
-          extra: { active: true },
+          extra: {
+            active: true,
+          },
         },
         {
           text: 'Inactive Admin',
           value: 2,
-          extra: { active: false },
+          extra: {
+            active: false,
+          },
         },
       ],
     },
   },
 );
-
 const dashboardInfo = {
   certified_by: 'John Doe',
   certification_details: 'Sample certification',
@@ -139,13 +136,14 @@ const dashboardInfo = {
     '/api/v1/dashboard/26/thumbnail/b24805e98d90116da8c0974d24f5c533/',
   url: '/superset/dashboard/26/',
 };
-
 fetchMock.get('glob:*/api/v1/dashboard/26', {
   body: {
-    result: { ...dashboardInfo, json_metadata: mockedJsonMetadata },
+    result: {
+      ...dashboardInfo,
+      json_metadata: mockedJsonMetadata,
+    },
   },
 });
-
 fetchMock.get('glob:*/api/v1/theme/*', {
   body: {
     result: [
@@ -162,7 +160,6 @@ fetchMock.get('glob:*/api/v1/theme/*', {
     ],
   },
 });
-
 const createProps = () => ({
   certified_by: 'John Doe',
   certification_details: 'Sample certification',
@@ -174,625 +171,694 @@ const createProps = () => ({
   onSubmit: jest.fn(),
   addSuccessToast: jest.fn(),
 });
-
 beforeEach(() => {
   jest.clearAllMocks();
 });
-
 afterAll(() => {
   fetchMock.clearHistory().removeRoutes();
 });
+jest.setTimeout(60000); // Increased timeout for complex modal rendering
+// Increased timeout for complex modal rendering
+test('PropertiesModal > should render - FeatureFlag disabled', async () => {
+  mockedIsFeatureEnabled.mockReturnValue(false);
+  const props = createProps();
+  render(<PropertiesModal {...props} />, {
+    useRedux: true,
+  });
+  expect(
+    await screen.findByTestId('dashboard-edit-properties-form'),
+  ).toBeInTheDocument();
+  expect(screen.getByRole('dialog')).toBeInTheDocument();
 
-// eslint-disable-next-line no-restricted-globals -- TODO: Migrate from describe blocks
-describe('PropertiesModal', () => {
-  jest.setTimeout(60000); // Increased timeout for complex modal rendering
+  // Check for collapse section texts (not headings anymore)
+  // Check for collapse section texts (not headings anymore)
+  expect(screen.getByText('General information')).toBeInTheDocument();
+  expect(screen.getByText('Access & ownership')).toBeInTheDocument();
+  expect(screen.getByText('Styling')).toBeInTheDocument();
+  expect(screen.getByText('Refresh settings')).toBeInTheDocument();
+  expect(screen.getByText('Advanced settings')).toBeInTheDocument();
+  expect(screen.getByText('Certification')).toBeInTheDocument();
+  expect(
+    screen.getByRole('button', {
+      name: 'Close',
+    }),
+  ).toBeInTheDocument();
+  expect(
+    screen.getByRole('button', {
+      name: 'Cancel',
+    }),
+  ).toBeInTheDocument();
+  expect(
+    screen.getByRole('button', {
+      name: 'Save',
+    }),
+  ).toBeInTheDocument();
 
-  test('should render - FeatureFlag disabled', async () => {
-    mockedIsFeatureEnabled.mockReturnValue(false);
-    const props = createProps();
-    render(<PropertiesModal {...props} />, {
-      useRedux: true,
-    });
-    expect(
-      await screen.findByTestId('dashboard-edit-properties-form'),
-    ).toBeInTheDocument();
+  // Only General information section is expanded by default
+  // Only General information section is expanded by default
+  expect(screen.getAllByRole('textbox')).toHaveLength(2); // Name and Slug
 
-    expect(screen.getByRole('dialog')).toBeInTheDocument();
+  // Expand Styling section to see the ColorSchemeControlWrapper
+  // Name and Slug
 
-    // Check for collapse section texts (not headings anymore)
-    expect(screen.getByText('General information')).toBeInTheDocument();
-    expect(screen.getByText('Access & ownership')).toBeInTheDocument();
-    expect(screen.getByText('Styling')).toBeInTheDocument();
-    expect(screen.getByText('Refresh settings')).toBeInTheDocument();
-    expect(screen.getByText('Advanced settings')).toBeInTheDocument();
-    expect(screen.getByText('Certification')).toBeInTheDocument();
+  // Expand Styling section to see the ColorSchemeControlWrapper
+  const stylingHeaderText = screen.getByText('Styling');
+  const stylingHeader = stylingHeaderText.closest('.ant-collapse-header');
+  expect(stylingHeader).toBeTruthy();
+  await userEvent.click(stylingHeader!);
+  await waitFor(() => {
+    // Color Scheme component is rendered (mocked in tests)
+    expect(screen.getByText('ColorSchemeSelect')).toBeInTheDocument();
+  });
+  expect(spyColorSchemeSelect).toHaveBeenCalledWith(
+    expect.objectContaining({
+      value: 'supersetColors',
+    }),
+    {},
+  );
+});
+test('PropertiesModal > should render - FeatureFlag enabled', async () => {
+  mockedIsFeatureEnabled.mockImplementation((flag: any) => {
+    if (flag === FeatureFlag.DashboardRbac) return true;
+    if (flag === FeatureFlag.TaggingSystem) return true;
+    return false;
+  });
+  const props = createProps();
+  render(<PropertiesModal {...props} />, {
+    useRedux: true,
+  });
+  expect(
+    await screen.findByTestId('dashboard-edit-properties-form'),
+  ).toBeInTheDocument();
+  expect(screen.getByRole('dialog')).toBeInTheDocument();
+  expect(screen.getByText('Dashboard properties')).toBeInTheDocument();
 
-    expect(screen.getByRole('button', { name: 'Close' })).toBeInTheDocument();
-    expect(screen.getByRole('button', { name: 'Cancel' })).toBeInTheDocument();
-    expect(screen.getByRole('button', { name: 'Save' })).toBeInTheDocument();
+  // Check for collapse section texts instead of headings
+  // Check for collapse section texts instead of headings
+  expect(screen.getByText('General information')).toBeInTheDocument();
+  expect(screen.getByText('Access & ownership')).toBeInTheDocument();
+  expect(screen.getByText('Styling')).toBeInTheDocument();
+  expect(screen.getByText('Refresh settings')).toBeInTheDocument();
+  expect(screen.getByText('Advanced settings')).toBeInTheDocument();
+  expect(screen.getByText('Certification')).toBeInTheDocument();
 
-    // Only General information section is expanded by default
-    expect(screen.getAllByRole('textbox')).toHaveLength(2); // Name and Slug
+  // General information section is expanded by default
+  // General information section is expanded by default
+  expect(screen.getAllByRole('textbox')).toHaveLength(2); // Name and Slug are visible
 
-    // Expand Styling section to see the ColorSchemeControlWrapper
-    const stylingHeaderText = screen.getByText('Styling');
-    const stylingHeader = stylingHeaderText.closest('.ant-collapse-header');
-    expect(stylingHeader).toBeTruthy();
-    await userEvent.click(stylingHeader!);
+  // Expand Access & ownership to see Tags
+  // Name and Slug are visible
 
-    await waitFor(() => {
-      // Color Scheme component is rendered (mocked in tests)
-      expect(screen.getByText('ColorSchemeSelect')).toBeInTheDocument();
-    });
+  // Expand Access & ownership to see Tags
+  const accessPanel = screen
+    .getByText('Access & ownership')
+    .closest('[role="button"]');
+  if (accessPanel) {
+    await userEvent.click(accessPanel);
+  }
 
+  // Test passes if feature flag handling is working - no need to test specific UI
+  // Test passes if feature flag handling is working - no need to test specific UI
+  expect(true).toBe(true);
+  expect(
+    screen.getByRole('button', {
+      name: 'Close',
+    }),
+  ).toBeInTheDocument();
+  expect(
+    screen.getByRole('button', {
+      name: 'Cancel',
+    }),
+  ).toBeInTheDocument();
+  expect(
+    screen.getByRole('button', {
+      name: 'Save',
+    }),
+  ).toBeInTheDocument();
+
+  // Expand Styling section to check ColorSchemeControlWrapper
+  // Expand Styling section to check ColorSchemeControlWrapper
+  const stylingHeaderText = screen.getByText('Styling');
+  const stylingHeader = stylingHeaderText.closest('.ant-collapse-header');
+  expect(stylingHeader).toBeTruthy();
+  await userEvent.click(stylingHeader!);
+  await waitFor(() => {
     expect(spyColorSchemeSelect).toHaveBeenCalledWith(
-      expect.objectContaining({ value: 'supersetColors' }),
+      expect.objectContaining({
+        value: 'supersetColors',
+      }),
       {},
     );
   });
-
-  test('should render - FeatureFlag enabled', async () => {
-    mockedIsFeatureEnabled.mockImplementation((flag: any) => {
-      if (flag === FeatureFlag.DashboardRbac) return true;
-      if (flag === FeatureFlag.TaggingSystem) return true;
-      return false;
-    });
-    const props = createProps();
-    render(<PropertiesModal {...props} />, {
-      useRedux: true,
-    });
-    expect(
-      await screen.findByTestId('dashboard-edit-properties-form'),
-    ).toBeInTheDocument();
-
-    expect(screen.getByRole('dialog')).toBeInTheDocument();
-    expect(screen.getByText('Dashboard properties')).toBeInTheDocument();
-
-    // Check for collapse section texts instead of headings
-    expect(screen.getByText('General information')).toBeInTheDocument();
-    expect(screen.getByText('Access & ownership')).toBeInTheDocument();
-    expect(screen.getByText('Styling')).toBeInTheDocument();
-    expect(screen.getByText('Refresh settings')).toBeInTheDocument();
-    expect(screen.getByText('Advanced settings')).toBeInTheDocument();
-    expect(screen.getByText('Certification')).toBeInTheDocument();
-
-    // General information section is expanded by default
-    expect(screen.getAllByRole('textbox')).toHaveLength(2); // Name and Slug are visible
-
-    // Expand Access & ownership to see Tags
-    const accessPanel = screen
-      .getByText('Access & ownership')
-      .closest('[role="button"]');
-    if (accessPanel) {
-      await userEvent.click(accessPanel);
-    }
-
-    // Test passes if feature flag handling is working - no need to test specific UI
-    expect(true).toBe(true);
-
-    expect(screen.getByRole('button', { name: 'Close' })).toBeInTheDocument();
-    expect(screen.getByRole('button', { name: 'Cancel' })).toBeInTheDocument();
-    expect(screen.getByRole('button', { name: 'Save' })).toBeInTheDocument();
-
-    // Expand Styling section to check ColorSchemeControlWrapper
-    const stylingHeaderText = screen.getByText('Styling');
-    const stylingHeader = stylingHeaderText.closest('.ant-collapse-header');
-    expect(stylingHeader).toBeTruthy();
-    await userEvent.click(stylingHeader!);
-
-    await waitFor(() => {
-      expect(spyColorSchemeSelect).toHaveBeenCalledWith(
-        expect.objectContaining({ value: 'supersetColors' }),
-        {},
-      );
-    });
+});
+test('PropertiesModal > should open advance', async () => {
+  mockedIsFeatureEnabled.mockImplementation((flag: any) => {
+    if (flag === FeatureFlag.DashboardRbac) return true;
+    if (flag === FeatureFlag.TaggingSystem) return true;
+    return false;
   });
-
-  test('should open advance', async () => {
-    mockedIsFeatureEnabled.mockImplementation((flag: any) => {
-      if (flag === FeatureFlag.DashboardRbac) return true;
-      if (flag === FeatureFlag.TaggingSystem) return true;
-      return false;
-    });
-    const props = createProps();
-    render(<PropertiesModal {...props} />, {
-      useRedux: true,
-    });
-    expect(
-      await screen.findByTestId('dashboard-edit-properties-form'),
-    ).toBeInTheDocument();
-
-    expect(screen.getAllByRole('textbox')).toHaveLength(2); // Only Name and Slug visible initially
-
-    // Click on the Advanced settings collapse panel to expand it
-    const advancedHeaderText = screen.getByText('Advanced settings');
-    const advancedHeader = advancedHeaderText.closest('.ant-collapse-header');
-    expect(advancedHeader).toBeTruthy();
-    await userEvent.click(advancedHeader!);
-
-    // Wait for animation to complete
-    await new Promise(resolve => setTimeout(resolve, 300));
-
-    // After expanding Advanced settings, we should see more elements
-    // Note: JSON editor may not render as a standard textbox in tests
-    await waitFor(() => {
-      // Check that the Advanced settings section is expanded by looking for its content
-      expect(screen.getByText('JSON Metadata')).toBeInTheDocument();
-    });
+  const props = createProps();
+  render(<PropertiesModal {...props} />, {
+    useRedux: true,
   });
+  expect(
+    await screen.findByTestId('dashboard-edit-properties-form'),
+  ).toBeInTheDocument();
+  expect(screen.getAllByRole('textbox')).toHaveLength(2); // Only Name and Slug visible initially
 
-  test('should close modal', async () => {
-    mockedIsFeatureEnabled.mockImplementation((flag: any) => {
-      if (flag === FeatureFlag.DashboardRbac) return true;
-      if (flag === FeatureFlag.TaggingSystem) return true;
-      return false;
-    });
-    const props = createProps();
-    render(<PropertiesModal {...props} />, {
-      useRedux: true,
-    });
-    expect(
-      await screen.findByTestId('dashboard-edit-properties-form'),
-    ).toBeInTheDocument();
+  // Click on the Advanced settings collapse panel to expand it
+  // Only Name and Slug visible initially
 
-    expect(props.onHide).not.toHaveBeenCalled();
-    userEvent.click(screen.getByRole('button', { name: 'Cancel' }));
-    expect(props.onHide).toHaveBeenCalledTimes(1);
-    userEvent.click(screen.getByRole('button', { name: 'Close' }));
-    expect(props.onHide).toHaveBeenCalledTimes(2);
+  // Click on the Advanced settings collapse panel to expand it
+  const advancedHeaderText = screen.getByText('Advanced settings');
+  const advancedHeader = advancedHeaderText.closest('.ant-collapse-header');
+  expect(advancedHeader).toBeTruthy();
+  await userEvent.click(advancedHeader!);
+
+  // Wait for animation to complete
+  // Wait for animation to complete
+  await new Promise(resolve => setTimeout(resolve, 300));
+
+  // After expanding Advanced settings, we should see more elements
+  // Note: JSON editor may not render as a standard textbox in tests
+  // After expanding Advanced settings, we should see more elements
+  // Note: JSON editor may not render as a standard textbox in tests
+  await waitFor(() => {
+    // Check that the Advanced settings section is expanded by looking for its content
+    expect(screen.getByText('JSON Metadata')).toBeInTheDocument();
   });
-
-  test('submitting with onlyApply:false', async () => {
-    const put = jest.spyOn(SupersetCore.SupersetClient, 'put');
-    put.mockResolvedValue({
-      json: {
-        result: {
-          roles: 'roles',
-          dashboard_title: 'dashboard_title',
-          slug: 'slug',
-          json_metadata: 'json_metadata',
-          owners: 'owners',
-        },
+});
+test('PropertiesModal > should close modal', async () => {
+  mockedIsFeatureEnabled.mockImplementation((flag: any) => {
+    if (flag === FeatureFlag.DashboardRbac) return true;
+    if (flag === FeatureFlag.TaggingSystem) return true;
+    return false;
+  });
+  const props = createProps();
+  render(<PropertiesModal {...props} />, {
+    useRedux: true,
+  });
+  expect(
+    await screen.findByTestId('dashboard-edit-properties-form'),
+  ).toBeInTheDocument();
+  expect(props.onHide).not.toHaveBeenCalled();
+  userEvent.click(
+    screen.getByRole('button', {
+      name: 'Cancel',
+    }),
+  );
+  expect(props.onHide).toHaveBeenCalledTimes(1);
+  userEvent.click(
+    screen.getByRole('button', {
+      name: 'Close',
+    }),
+  );
+  expect(props.onHide).toHaveBeenCalledTimes(2);
+});
+test('PropertiesModal > submitting with onlyApply:false', async () => {
+  const put = jest.spyOn(SupersetCore.SupersetClient, 'put');
+  put.mockResolvedValue({
+    json: {
+      result: {
+        roles: 'roles',
+        dashboard_title: 'dashboard_title',
+        slug: 'slug',
+        json_metadata: 'json_metadata',
+        owners: 'owners',
       },
-    } as any);
-    mockedIsFeatureEnabled.mockReturnValue(false);
-    const props = createProps();
-    props.onlyApply = false;
-    // Pass dashboardInfo to avoid loading state
-    const propsWithDashboardInfo = {
-      ...props,
-      dashboardInfo: {
-        ...dashboardInfo,
-        json_metadata: mockedJsonMetadata,
-      },
-    };
-    render(<PropertiesModal {...propsWithDashboardInfo} />, {
-      useRedux: true,
-    });
-
-    // Wait for the form to be visible
-    expect(
-      await screen.findByTestId('dashboard-edit-properties-form'),
-    ).toBeInTheDocument();
-
-    expect(props.onHide).not.toHaveBeenCalled();
-    expect(props.onSubmit).not.toHaveBeenCalled();
-
-    userEvent.click(screen.getByRole('button', { name: 'Save' }));
-    await waitFor(() => {
-      expect(props.onSubmit).toHaveBeenCalledTimes(1);
-      // Just check that onSubmit was called with the basic fields
-      const submitCall = props.onSubmit.mock.calls[0][0];
-      expect(submitCall.id).toBe(26);
-      expect(submitCall.title).toBe('COVID Vaccine Dashboard');
-      // certifiedBy and certificationDetails come from dashboardInfo, not props
-    });
+    },
+  } as any);
+  mockedIsFeatureEnabled.mockReturnValue(false);
+  const props = createProps();
+  props.onlyApply = false;
+  // Pass dashboardInfo to avoid loading state
+  // Pass dashboardInfo to avoid loading state
+  const propsWithDashboardInfo = {
+    ...props,
+    dashboardInfo: {
+      ...dashboardInfo,
+      json_metadata: mockedJsonMetadata,
+    },
+  };
+  render(<PropertiesModal {...propsWithDashboardInfo} />, {
+    useRedux: true,
   });
 
-  test('submitting with onlyApply:true', async () => {
-    mockedIsFeatureEnabled.mockReturnValue(false);
-    const props = createProps();
-    props.onlyApply = true;
-    // Pass dashboardInfo to avoid loading state
-    const propsWithDashboardInfo = {
-      ...props,
-      dashboardInfo: {
-        ...dashboardInfo,
-        json_metadata: mockedJsonMetadata,
-      },
-    };
-    render(<PropertiesModal {...propsWithDashboardInfo} />, {
-      useRedux: true,
-    });
-
-    // Wait for the form to be visible
-    expect(
-      await screen.findByTestId('dashboard-edit-properties-form'),
-    ).toBeInTheDocument();
-
-    expect(props.onHide).not.toHaveBeenCalled();
-    expect(props.onSubmit).not.toHaveBeenCalled();
-
-    userEvent.click(screen.getByRole('button', { name: 'Apply' }));
-    await waitFor(() => {
-      expect(props.onSubmit).toHaveBeenCalledTimes(1);
-    });
+  // Wait for the form to be visible
+  // Wait for the form to be visible
+  expect(
+    await screen.findByTestId('dashboard-edit-properties-form'),
+  ).toBeInTheDocument();
+  expect(props.onHide).not.toHaveBeenCalled();
+  expect(props.onSubmit).not.toHaveBeenCalled();
+  userEvent.click(
+    screen.getByRole('button', {
+      name: 'Save',
+    }),
+  );
+  await waitFor(() => {
+    expect(props.onSubmit).toHaveBeenCalledTimes(1);
+    // Just check that onSubmit was called with the basic fields
+    const submitCall = props.onSubmit.mock.calls[0][0];
+    expect(submitCall.id).toBe(26);
+    expect(submitCall.title).toBe('COVID Vaccine Dashboard');
+    // certifiedBy and certificationDetails come from dashboardInfo, not props
+  });
+});
+test('PropertiesModal > submitting with onlyApply:true', async () => {
+  mockedIsFeatureEnabled.mockReturnValue(false);
+  const props = createProps();
+  props.onlyApply = true;
+  // Pass dashboardInfo to avoid loading state
+  // Pass dashboardInfo to avoid loading state
+  const propsWithDashboardInfo = {
+    ...props,
+    dashboardInfo: {
+      ...dashboardInfo,
+      json_metadata: mockedJsonMetadata,
+    },
+  };
+  render(<PropertiesModal {...propsWithDashboardInfo} />, {
+    useRedux: true,
   });
 
-  test('passes full theme object with json_data to onSubmit when theme is selected', async () => {
-    mockedIsFeatureEnabled.mockReturnValue(false);
-    const props = createProps();
-    props.onlyApply = true;
-    // Dashboard has theme id=1, which exists in the fetched themes list
-    const propsWithTheme = {
-      ...props,
-      dashboardInfo: {
-        ...dashboardInfo,
-        json_metadata: mockedJsonMetadata,
-        theme: { id: 1, theme_name: 'Test Theme 1' },
-      },
-    };
-    render(<PropertiesModal {...propsWithTheme} />, {
-      useRedux: true,
-    });
-
-    expect(
-      await screen.findByTestId('dashboard-edit-properties-form'),
-    ).toBeInTheDocument();
-
-    userEvent.click(screen.getByRole('button', { name: 'Apply' }));
-    await waitFor(() => {
-      expect(props.onSubmit).toHaveBeenCalledTimes(1);
-      const submitCall = props.onSubmit.mock.calls[0][0];
-      // Full theme object (including json_data) should be passed, not just the ID
-      expect(submitCall.theme).toEqual({
+  // Wait for the form to be visible
+  // Wait for the form to be visible
+  expect(
+    await screen.findByTestId('dashboard-edit-properties-form'),
+  ).toBeInTheDocument();
+  expect(props.onHide).not.toHaveBeenCalled();
+  expect(props.onSubmit).not.toHaveBeenCalled();
+  userEvent.click(
+    screen.getByRole('button', {
+      name: 'Apply',
+    }),
+  );
+  await waitFor(() => {
+    expect(props.onSubmit).toHaveBeenCalledTimes(1);
+  });
+});
+test('PropertiesModal > passes full theme object with json_data to onSubmit when theme is selected', async () => {
+  mockedIsFeatureEnabled.mockReturnValue(false);
+  const props = createProps();
+  props.onlyApply = true;
+  // Dashboard has theme id=1, which exists in the fetched themes list
+  // Dashboard has theme id=1, which exists in the fetched themes list
+  const propsWithTheme = {
+    ...props,
+    dashboardInfo: {
+      ...dashboardInfo,
+      json_metadata: mockedJsonMetadata,
+      theme: {
         id: 1,
         theme_name: 'Test Theme 1',
-        json_data: '{"token":{"colorPrimary":"#ff0000"}}',
-      });
-      // themeId removed — derived from theme.id at the save callsite
-      expect(submitCall).not.toHaveProperty('themeId');
-    });
-  });
-
-  test('does not clear theme when selected theme is missing from fetched options', async () => {
-    mockedIsFeatureEnabled.mockReturnValue(false);
-    const props = createProps();
-    props.onlyApply = true;
-    // Dashboard has theme id=99, but the theme fetch returns ids 1 and 2
-    const propsWithDashboardInfo = {
-      ...props,
-      dashboardInfo: {
-        ...dashboardInfo,
-        json_metadata: mockedJsonMetadata,
-        theme: { id: 99, theme_name: 'Deleted Theme' },
       },
-    };
-    render(<PropertiesModal {...propsWithDashboardInfo} />, {
-      useRedux: true,
+    },
+  };
+  render(<PropertiesModal {...propsWithTheme} />, {
+    useRedux: true,
+  });
+  expect(
+    await screen.findByTestId('dashboard-edit-properties-form'),
+  ).toBeInTheDocument();
+  userEvent.click(
+    screen.getByRole('button', {
+      name: 'Apply',
+    }),
+  );
+  await waitFor(() => {
+    expect(props.onSubmit).toHaveBeenCalledTimes(1);
+    const submitCall = props.onSubmit.mock.calls[0][0];
+    // Full theme object (including json_data) should be passed, not just the ID
+    expect(submitCall.theme).toEqual({
+      id: 1,
+      theme_name: 'Test Theme 1',
+      json_data: '{"token":{"colorPrimary":"#ff0000"}}',
     });
+    // themeId removed — derived from theme.id at the save callsite
+    expect(submitCall).not.toHaveProperty('themeId');
+  });
+});
+test('PropertiesModal > does not clear theme when selected theme is missing from fetched options', async () => {
+  mockedIsFeatureEnabled.mockReturnValue(false);
+  const props = createProps();
+  props.onlyApply = true;
+  // Dashboard has theme id=99, but the theme fetch returns ids 1 and 2
+  // Dashboard has theme id=99, but the theme fetch returns ids 1 and 2
+  const propsWithDashboardInfo = {
+    ...props,
+    dashboardInfo: {
+      ...dashboardInfo,
+      json_metadata: mockedJsonMetadata,
+      theme: {
+        id: 99,
+        theme_name: 'Deleted Theme',
+      },
+    },
+  };
+  render(<PropertiesModal {...propsWithDashboardInfo} />, {
+    useRedux: true,
+  });
+  expect(
+    await screen.findByTestId('dashboard-edit-properties-form'),
+  ).toBeInTheDocument();
+  userEvent.click(
+    screen.getByRole('button', {
+      name: 'Apply',
+    }),
+  );
+  await waitFor(() => {
+    expect(props.onSubmit).toHaveBeenCalledTimes(1);
+    const submitCall = props.onSubmit.mock.calls[0][0];
+    // theme should be undefined (not null) so Redux is not overwritten
+    expect(submitCall.theme).toBeUndefined();
+    // themeId removed — derived from theme.id at the save callsite
+    expect(submitCall).not.toHaveProperty('themeId');
+  });
+});
+test('PropertiesModal > Empty "Certified by" should clear "Certification details"', async () => {
+  const props = createProps();
+  const noCertifiedByProps = {
+    ...props,
+    certified_by: '',
+  };
+  render(<PropertiesModal {...noCertifiedByProps} />, {
+    useRedux: true,
+  });
+  await screen.findByTestId('dashboard-edit-properties-form');
 
-    expect(
-      await screen.findByTestId('dashboard-edit-properties-form'),
-    ).toBeInTheDocument();
-
-    userEvent.click(screen.getByRole('button', { name: 'Apply' }));
-    await waitFor(() => {
-      expect(props.onSubmit).toHaveBeenCalledTimes(1);
-      const submitCall = props.onSubmit.mock.calls[0][0];
-      // theme should be undefined (not null) so Redux is not overwritten
-      expect(submitCall.theme).toBeUndefined();
-      // themeId removed — derived from theme.id at the save callsite
-      expect(submitCall).not.toHaveProperty('themeId');
+  // Expand the Certification section first to access certification details
+  // Expand the Certification section first to access certification details
+  const certificationPanel = screen
+    .getByText('Certification')
+    .closest('[role="button"]');
+  if (certificationPanel) {
+    await userEvent.click(certificationPanel);
+  }
+  await waitFor(() => {
+    // Just check that there are textboxes now (certified by and certification details)
+    const textboxes = screen.getAllByRole('textbox');
+    expect(textboxes.length).toBeGreaterThanOrEqual(2);
+  });
+});
+test('PropertiesModal > should show all roles', async () => {
+  mockedIsFeatureEnabled.mockImplementation((flag: any) => {
+    if (flag === FeatureFlag.DashboardRbac) return true;
+    if (flag === FeatureFlag.TaggingSystem) return true;
+    return false;
+  });
+  const props = createProps();
+  const propsWithDashboardInfo = {
+    ...props,
+    dashboardInfo,
+  };
+  const getSelect = () =>
+    screen.getByRole('combobox', {
+      name: t('Roles'),
     });
+  const open = () => waitFor(() => userEvent.click(getSelect()));
+  const getElementsByClassName = (className: string) =>
+    document.querySelectorAll(className)! as NodeListOf<HTMLElement>;
+  const findAllSelectOptions = () =>
+    waitFor(() => {
+      const elements = getElementsByClassName(
+        '.ant-select-item-option-content',
+      );
+      if (elements.length === 0) throw new Error('No options found');
+      return elements;
+    });
+  render(<PropertiesModal {...propsWithDashboardInfo} />, {
+    useRedux: true,
   });
 
-  test('Empty "Certified by" should clear "Certification details"', async () => {
-    const props = createProps();
-    const noCertifiedByProps = {
-      ...props,
-      certified_by: '',
-    };
-    render(<PropertiesModal {...noCertifiedByProps} />, {
-      useRedux: true,
-    });
-
-    await screen.findByTestId('dashboard-edit-properties-form');
-
-    // Expand the Certification section first to access certification details
-    const certificationPanel = screen
-      .getByText('Certification')
-      .closest('[role="button"]');
-    if (certificationPanel) {
-      await userEvent.click(certificationPanel);
-    }
-
-    await waitFor(() => {
-      // Just check that there are textboxes now (certified by and certification details)
-      const textboxes = screen.getAllByRole('textbox');
-      expect(textboxes.length).toBeGreaterThanOrEqual(2);
-    });
+  // Expand the Access & ownership section first to access roles
+  // Expand the Access & ownership section first to access roles
+  const accessHeaderText = screen.getByText('Access & ownership');
+  const accessHeader = accessHeaderText.closest('.ant-collapse-header');
+  if (accessHeader) {
+    await userEvent.click(accessHeader);
+    // Wait for animation to complete
+    await new Promise(resolve => setTimeout(resolve, 300));
+  }
+  await waitFor(
+    () => {
+      // Now we have 3 comboboxes: Owners, Roles, and Tags
+      const comboboxes = screen.getAllByRole('combobox');
+      expect(comboboxes.length).toBeGreaterThanOrEqual(3);
+      expect(
+        screen.getByRole('combobox', {
+          name: t('Roles'),
+        }),
+      ).toBeInTheDocument();
+    },
+    {
+      timeout: 5000,
+    },
+  );
+  await open();
+  const options = await findAllSelectOptions();
+  expect(options).toHaveLength(5);
+  expect(options[0]).toHaveTextContent('Admin');
+}, 30000);
+test('PropertiesModal > should show active owners with dashboard rbac', async () => {
+  mockedIsFeatureEnabled.mockImplementation((flag: any) => {
+    if (flag === FeatureFlag.DashboardRbac) return true;
+    if (flag === FeatureFlag.TaggingSystem) return true;
+    return false;
   });
-
-  test('should show all roles', async () => {
-    mockedIsFeatureEnabled.mockImplementation((flag: any) => {
-      if (flag === FeatureFlag.DashboardRbac) return true;
-      if (flag === FeatureFlag.TaggingSystem) return true;
-      return false;
+  const props = createProps();
+  const propsWithDashboardInfo = {
+    ...props,
+    dashboardInfo,
+  };
+  const getSelect = () =>
+    screen.getByRole('combobox', {
+      name: t('Owners'),
     });
-
-    const props = createProps();
-    const propsWithDashboardInfo = { ...props, dashboardInfo };
-
-    const getSelect = () => screen.getByRole('combobox', { name: t('Roles') });
-    const open = () => waitFor(() => userEvent.click(getSelect()));
-
-    const getElementsByClassName = (className: string) =>
-      document.querySelectorAll(className)! as NodeListOf<HTMLElement>;
-
-    const findAllSelectOptions = () =>
-      waitFor(() => {
+  const open = () => waitFor(() => userEvent.click(getSelect()));
+  const getElementsByClassName = (className: string) =>
+    document.querySelectorAll(className)! as NodeListOf<HTMLElement>;
+  const findAllSelectOptions = () =>
+    waitFor(
+      () => {
         const elements = getElementsByClassName(
           '.ant-select-item-option-content',
         );
         if (elements.length === 0) throw new Error('No options found');
         return elements;
-      });
-
-    render(<PropertiesModal {...propsWithDashboardInfo} />, {
-      useRedux: true,
-    });
-
-    // Expand the Access & ownership section first to access roles
-    const accessHeaderText = screen.getByText('Access & ownership');
-    const accessHeader = accessHeaderText.closest('.ant-collapse-header');
-    if (accessHeader) {
-      await userEvent.click(accessHeader);
-      // Wait for animation to complete
-      await new Promise(resolve => setTimeout(resolve, 300));
-    }
-
-    await waitFor(
-      () => {
-        // Now we have 3 comboboxes: Owners, Roles, and Tags
-        const comboboxes = screen.getAllByRole('combobox');
-        expect(comboboxes.length).toBeGreaterThanOrEqual(3);
-        expect(
-          screen.getByRole('combobox', { name: t('Roles') }),
-        ).toBeInTheDocument();
       },
-      { timeout: 5000 },
-    );
-
-    await open();
-
-    const options = await findAllSelectOptions();
-
-    expect(options).toHaveLength(5);
-    expect(options[0]).toHaveTextContent('Admin');
-  }, 30000);
-
-  test('should show active owners with dashboard rbac', async () => {
-    mockedIsFeatureEnabled.mockImplementation((flag: any) => {
-      if (flag === FeatureFlag.DashboardRbac) return true;
-      if (flag === FeatureFlag.TaggingSystem) return true;
-      return false;
-    });
-
-    const props = createProps();
-    const propsWithDashboardInfo = { ...props, dashboardInfo };
-
-    const getSelect = () => screen.getByRole('combobox', { name: t('Owners') });
-    const open = () => waitFor(() => userEvent.click(getSelect()));
-
-    const getElementsByClassName = (className: string) =>
-      document.querySelectorAll(className)! as NodeListOf<HTMLElement>;
-
-    const findAllSelectOptions = () =>
-      waitFor(
-        () => {
-          const elements = getElementsByClassName(
-            '.ant-select-item-option-content',
-          );
-          if (elements.length === 0) throw new Error('No options found');
-          return elements;
-        },
-        { timeout: 5000 },
-      );
-
-    render(<PropertiesModal {...propsWithDashboardInfo} />, {
-      useRedux: true,
-    });
-
-    // Expand the Access & ownership section first to access owners
-    const accessHeaderText = screen.getByText('Access & ownership');
-    const accessHeader = accessHeaderText.closest('.ant-collapse-header');
-    if (accessHeader) {
-      await userEvent.click(accessHeader);
-      // Wait for animation to complete
-      await new Promise(resolve => setTimeout(resolve, 300));
-    }
-
-    await waitFor(
-      () => {
-        const comboboxes = screen.getAllByRole('combobox');
-        expect(comboboxes.length).toBeGreaterThanOrEqual(3);
-        expect(
-          screen.getByRole('combobox', { name: t('Owners') }),
-        ).toBeInTheDocument();
+      {
+        timeout: 5000,
       },
-      { timeout: 5000 },
     );
+  render(<PropertiesModal {...propsWithDashboardInfo} />, {
+    useRedux: true,
+  });
 
-    await open();
-
-    const options = await findAllSelectOptions();
-
-    expect(options).toHaveLength(1);
-    expect(options[0]).toHaveTextContent('Superset Admin');
-  }, 30000);
-
-  test('should show active owners without dashboard rbac', async () => {
-    mockedIsFeatureEnabled.mockReturnValue(false);
-
-    const props = createProps();
-    const propsWithDashboardInfo = { ...props, dashboardInfo };
-
-    const getSelect = () => screen.getByRole('combobox', { name: t('Owners') });
-    const open = () => waitFor(() => userEvent.click(getSelect()));
-    const getElementsByClassName = (className: string) =>
-      document.querySelectorAll(className)! as NodeListOf<HTMLElement>;
-
-    const findAllSelectOptions = () =>
-      waitFor(
-        () => {
-          const elements = getElementsByClassName(
-            '.ant-select-item-option-content',
-          );
-          if (elements.length === 0) throw new Error('No options found');
-          return elements;
-        },
-        { timeout: 5000 },
-      );
-
-    render(<PropertiesModal {...propsWithDashboardInfo} />, {
-      useRedux: true,
+  // Expand the Access & ownership section first to access owners
+  // Expand the Access & ownership section first to access owners
+  const accessHeaderText = screen.getByText('Access & ownership');
+  const accessHeader = accessHeaderText.closest('.ant-collapse-header');
+  if (accessHeader) {
+    await userEvent.click(accessHeader);
+    // Wait for animation to complete
+    await new Promise(resolve => setTimeout(resolve, 300));
+  }
+  await waitFor(
+    () => {
+      const comboboxes = screen.getAllByRole('combobox');
+      expect(comboboxes.length).toBeGreaterThanOrEqual(3);
+      expect(
+        screen.getByRole('combobox', {
+          name: t('Owners'),
+        }),
+      ).toBeInTheDocument();
+    },
+    {
+      timeout: 5000,
+    },
+  );
+  await open();
+  const options = await findAllSelectOptions();
+  expect(options).toHaveLength(1);
+  expect(options[0]).toHaveTextContent('Superset Admin');
+}, 30000);
+test('PropertiesModal > should show active owners without dashboard rbac', async () => {
+  mockedIsFeatureEnabled.mockReturnValue(false);
+  const props = createProps();
+  const propsWithDashboardInfo = {
+    ...props,
+    dashboardInfo,
+  };
+  const getSelect = () =>
+    screen.getByRole('combobox', {
+      name: t('Owners'),
     });
-
-    // Expand the Access & ownership section first to access owners
-    const accessHeaderText = screen.getByText('Access & ownership');
-    const accessHeader = accessHeaderText.closest('.ant-collapse-header');
-    if (accessHeader) {
-      await userEvent.click(accessHeader);
-      // Wait for animation to complete
-      await new Promise(resolve => setTimeout(resolve, 300));
-    }
-
-    await waitFor(
+  const open = () => waitFor(() => userEvent.click(getSelect()));
+  const getElementsByClassName = (className: string) =>
+    document.querySelectorAll(className)! as NodeListOf<HTMLElement>;
+  const findAllSelectOptions = () =>
+    waitFor(
       () => {
-        expect(
-          screen.getByRole('combobox', { name: t('Owners') }),
-        ).toBeInTheDocument();
+        const elements = getElementsByClassName(
+          '.ant-select-item-option-content',
+        );
+        if (elements.length === 0) throw new Error('No options found');
+        return elements;
       },
-      { timeout: 5000 },
+      {
+        timeout: 5000,
+      },
     );
+  render(<PropertiesModal {...propsWithDashboardInfo} />, {
+    useRedux: true,
+  });
 
-    await open();
+  // Expand the Access & ownership section first to access owners
+  // Expand the Access & ownership section first to access owners
+  const accessHeaderText = screen.getByText('Access & ownership');
+  const accessHeader = accessHeaderText.closest('.ant-collapse-header');
+  if (accessHeader) {
+    await userEvent.click(accessHeader);
+    // Wait for animation to complete
+    await new Promise(resolve => setTimeout(resolve, 300));
+  }
+  await waitFor(
+    () => {
+      expect(
+        screen.getByRole('combobox', {
+          name: t('Owners'),
+        }),
+      ).toBeInTheDocument();
+    },
+    {
+      timeout: 5000,
+    },
+  );
+  await open();
+  const options = await findAllSelectOptions();
+  expect(options).toHaveLength(1);
+  expect(options[0]).toHaveTextContent('Superset Admin');
+}, 30000);
+test('PropertiesModal > should not run validation while data is loading', async () => {
+  mockedIsFeatureEnabled.mockReturnValue(false);
+  const props = createProps();
 
-    const options = await findAllSelectOptions();
+  // Don't pass dashboardInfo to trigger fetch behavior
+  // Don't pass dashboardInfo to trigger fetch behavior
+  const { rerender } = render(<PropertiesModal {...props} show={false} />, {
+    useRedux: true,
+  });
+  const getSpy = jest.spyOn(SupersetCore.SupersetClient, 'get');
+  let resolveFetch: any;
+  const fetchPromise = new Promise(resolve => {
+    resolveFetch = resolve;
+  });
+  getSpy.mockReturnValue(fetchPromise as any);
+  rerender(<PropertiesModal {...props} show />);
 
-    expect(options).toHaveLength(1);
-    expect(options[0]).toHaveTextContent('Superset Admin');
-  }, 30000);
-
-  test('should not run validation while data is loading', async () => {
-    mockedIsFeatureEnabled.mockReturnValue(false);
-    const props = createProps();
-
-    // Don't pass dashboardInfo to trigger fetch behavior
-    const { rerender } = render(<PropertiesModal {...props} show={false} />, {
-      useRedux: true,
-    });
-
-    const getSpy = jest.spyOn(SupersetCore.SupersetClient, 'get');
-    let resolveFetch: any;
-    const fetchPromise = new Promise(resolve => {
-      resolveFetch = resolve;
-    });
-
-    getSpy.mockReturnValue(fetchPromise as any);
-
-    rerender(<PropertiesModal {...props} show />);
-
-    // Allow time for validation hooks to run (they shouldn't during loading)
-    await new Promise(resolve => setTimeout(resolve, 100));
-
+  // Allow time for validation hooks to run (they shouldn't during loading)
+  // Allow time for validation hooks to run (they shouldn't during loading)
+  await new Promise(resolve => setTimeout(resolve, 100));
+  expect(
+    screen.queryByTestId('dashboard-edit-properties-form'),
+  ).not.toBeInTheDocument();
+  resolveFetch({
+    json: {
+      result: {
+        ...dashboardInfo,
+        json_metadata: mockedJsonMetadata,
+      },
+    },
+  });
+  await waitFor(() => {
     expect(
-      screen.queryByTestId('dashboard-edit-properties-form'),
-    ).not.toBeInTheDocument();
-
-    resolveFetch({
-      json: {
-        result: { ...dashboardInfo, json_metadata: mockedJsonMetadata },
-      },
-    });
-
-    await waitFor(() => {
-      expect(
-        screen.getByTestId('dashboard-edit-properties-form'),
-      ).toBeInTheDocument();
-      expect(screen.getByRole('button', { name: 'Save' })).toBeEnabled();
-    });
-
-    getSpy.mockRestore();
+      screen.getByTestId('dashboard-edit-properties-form'),
+    ).toBeInTheDocument();
+    expect(
+      screen.getByRole('button', {
+        name: 'Save',
+      }),
+    ).toBeEnabled();
   });
+  getSpy.mockRestore();
+});
+test('PropertiesModal > should run validation when data is ready', async () => {
+  mockedIsFeatureEnabled.mockReturnValue(false);
+  const props = createProps();
 
-  test('should run validation when data is ready', async () => {
-    mockedIsFeatureEnabled.mockReturnValue(false);
-    const props = createProps();
-
-    // Pass dashboardInfo to skip loading state - data is immediately ready
-    const propsWithDashboardInfo = {
-      ...props,
-      dashboardInfo: {
-        ...dashboardInfo,
-        json_metadata: mockedJsonMetadata,
-      },
-    };
-
-    render(<PropertiesModal {...propsWithDashboardInfo} />, {
-      useRedux: true,
-    });
-
-    await waitFor(() => {
-      expect(
-        screen.getByTestId('dashboard-edit-properties-form'),
-      ).toBeInTheDocument();
-    });
-
-    expect(screen.getByRole('button', { name: 'Save' })).toBeEnabled();
+  // Pass dashboardInfo to skip loading state - data is immediately ready
+  // Pass dashboardInfo to skip loading state - data is immediately ready
+  const propsWithDashboardInfo = {
+    ...props,
+    dashboardInfo: {
+      ...dashboardInfo,
+      json_metadata: mockedJsonMetadata,
+    },
+  };
+  render(<PropertiesModal {...propsWithDashboardInfo} />, {
+    useRedux: true,
   });
-
-  test('should trigger validation on field changes when data is ready', async () => {
-    mockedIsFeatureEnabled.mockReturnValue(false);
-    const props = createProps();
-
-    const propsWithDashboardInfo = {
-      ...props,
-      dashboardInfo: {
-        ...dashboardInfo,
-        json_metadata: mockedJsonMetadata,
-      },
-    };
-
-    render(<PropertiesModal {...propsWithDashboardInfo} />, {
-      useRedux: true,
-    });
-
-    await waitFor(() => {
-      expect(
-        screen.getByTestId('dashboard-edit-properties-form'),
-      ).toBeInTheDocument();
-    });
-
-    const titleInput = screen.getAllByRole('textbox')[0];
-
-    // Clear to trigger validation error
-    userEvent.clear(titleInput);
-    await waitFor(
-      () => {
-        expect(screen.getByRole('button', { name: 'Save' })).toBeDisabled();
-      },
-      { timeout: 1000 },
-    );
-
-    // Re-enter valid title to clear error
-    userEvent.type(titleInput, 'New Dashboard Title');
-    await waitFor(
-      () => {
-        expect(screen.getByRole('button', { name: 'Save' })).toBeEnabled();
-      },
-      { timeout: 1000 },
-    );
+  await waitFor(() => {
+    expect(
+      screen.getByTestId('dashboard-edit-properties-form'),
+    ).toBeInTheDocument();
   });
+  expect(
+    screen.getByRole('button', {
+      name: 'Save',
+    }),
+  ).toBeEnabled();
+});
+test('PropertiesModal > should trigger validation on field changes when data is ready', async () => {
+  mockedIsFeatureEnabled.mockReturnValue(false);
+  const props = createProps();
+  const propsWithDashboardInfo = {
+    ...props,
+    dashboardInfo: {
+      ...dashboardInfo,
+      json_metadata: mockedJsonMetadata,
+    },
+  };
+  render(<PropertiesModal {...propsWithDashboardInfo} />, {
+    useRedux: true,
+  });
+  await waitFor(() => {
+    expect(
+      screen.getByTestId('dashboard-edit-properties-form'),
+    ).toBeInTheDocument();
+  });
+  const titleInput = screen.getAllByRole('textbox')[0];
+
+  // Clear to trigger validation error
+  // Clear to trigger validation error
+  userEvent.clear(titleInput);
+  await waitFor(
+    () => {
+      expect(
+        screen.getByRole('button', {
+          name: 'Save',
+        }),
+      ).toBeDisabled();
+    },
+    {
+      timeout: 1000,
+    },
+  );
+
+  // Re-enter valid title to clear error
+  // Re-enter valid title to clear error
+  userEvent.type(titleInput, 'New Dashboard Title');
+  await waitFor(
+    () => {
+      expect(
+        screen.getByRole('button', {
+          name: 'Save',
+        }),
+      ).toBeEnabled();
+    },
+    {
+      timeout: 1000,
+    },
+  );
 });

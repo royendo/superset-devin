@@ -28,7 +28,9 @@ interface TestProps {
   value: AdhocFilter[];
   datasource: {
     type: string;
-    database: { id: number };
+    database: {
+      id: number;
+    };
     schema: string;
     datasource_name: string;
     [key: string]: unknown;
@@ -43,26 +45,32 @@ interface TestProps {
   operators: string[];
   [key: string]: unknown;
 }
-
 const createProps = (): TestProps => ({
   name: 'filter_control',
   label: 'Filters',
   value: [],
   datasource: {
     type: 'table',
-    database: { id: 1 },
+    database: {
+      id: 1,
+    },
     schema: 'test_schema',
     datasource_name: 'test_table',
   },
   columns: [
-    { column_name: 'column1', type: 'STRING' },
-    { column_name: 'column2', type: 'NUMBER' },
+    {
+      column_name: 'column1',
+      type: 'STRING',
+    },
+    {
+      column_name: 'column2',
+      type: 'NUMBER',
+    },
   ],
   onChange: jest.fn(),
   sections: ['WHERE', 'HAVING'],
   operators: ['==', '>', '<'],
 });
-
 const renderComponent = (props: Partial<TestProps> = {}) =>
   render(
     <AdhocFilterControl
@@ -73,84 +81,71 @@ const renderComponent = (props: Partial<TestProps> = {}) =>
       useDnd: true,
     },
   );
-
-// eslint-disable-next-line no-restricted-globals -- TODO: Migrate from describe blocks
-describe('AdhocFilterControl', () => {
-  test('should render with default props', () => {
-    renderComponent();
-    expect(screen.getByText('Add filter')).toBeInTheDocument();
-    expect(screen.getByTestId('adhoc-filter-control')).toBeInTheDocument();
+test('AdhocFilterControl > should render with default props', () => {
+  renderComponent();
+  expect(screen.getByText('Add filter')).toBeInTheDocument();
+  expect(screen.getByTestId('adhoc-filter-control')).toBeInTheDocument();
+});
+test('AdhocFilterControl > should render existing filters', () => {
+  const existingFilter = new AdhocFilter({
+    expressionType: ExpressionTypes.Simple,
+    subject: 'column1',
+    operator: '==',
+    comparator: 'test',
+    clause: Clauses.Where,
   });
-
-  test('should render existing filters', () => {
-    const existingFilter = new AdhocFilter({
-      expressionType: ExpressionTypes.Simple,
-      subject: 'column1',
-      operator: '==',
-      comparator: 'test',
-      clause: Clauses.Where,
+  renderComponent({
+    value: [existingFilter],
+  });
+  expect(screen.getByText("column1 = 'test'")).toBeInTheDocument();
+});
+test('AdhocFilterControl > should call onChange when removing a filter', async () => {
+  const existingFilter = new AdhocFilter({
+    expressionType: ExpressionTypes.Simple,
+    subject: 'column1',
+    operator: '==',
+    comparator: 'test',
+    clause: Clauses.Where,
+  });
+  const onChange = jest.fn();
+  renderComponent({
+    value: [existingFilter],
+    onChange,
+  });
+  const removeButton = screen.getByTestId('remove-control-button');
+  await userEvent.click(removeButton);
+  expect(onChange).toHaveBeenCalledWith([]);
+});
+test('AdhocFilterControl > should show add filter button when no filters exist', () => {
+  renderComponent();
+  const addButton = screen.getByTestId('add-filter-button');
+  expect(addButton).toBeInTheDocument();
+});
+test('AdhocFilterControl > should handle partition column data', async () => {
+  const mockPartitionColumn = 'date_column';
+  const mockResponse = {
+    partitions: {
+      cols: [mockPartitionColumn],
+    },
+  };
+  const createMockResponse = () => {
+    const response = new Response(JSON.stringify(mockResponse), {
+      status: 200,
+      statusText: 'OK',
+      headers: new Headers({
+        'Content-Type': 'application/json',
+      }),
     });
-
-    renderComponent({ value: [existingFilter] });
-    expect(screen.getByText("column1 = 'test'")).toBeInTheDocument();
-  });
-
-  test('should call onChange when removing a filter', async () => {
-    const existingFilter = new AdhocFilter({
-      expressionType: ExpressionTypes.Simple,
-      subject: 'column1',
-      operator: '==',
-      comparator: 'test',
-      clause: Clauses.Where,
-    });
-    const onChange = jest.fn();
-
-    renderComponent({ value: [existingFilter], onChange });
-
-    const removeButton = screen.getByTestId('remove-control-button');
-    await userEvent.click(removeButton);
-
-    expect(onChange).toHaveBeenCalledWith([]);
-  });
-
-  test('should show add filter button when no filters exist', () => {
-    renderComponent();
-    const addButton = screen.getByTestId('add-filter-button');
-    expect(addButton).toBeInTheDocument();
-  });
-
-  test('should handle partition column data', async () => {
-    const mockPartitionColumn = 'date_column';
-    const mockResponse = {
-      partitions: {
-        cols: [mockPartitionColumn],
-      },
-    };
-
-    const createMockResponse = () => {
-      const response = new Response(JSON.stringify(mockResponse), {
-        status: 200,
-        statusText: 'OK',
-        headers: new Headers({
-          'Content-Type': 'application/json',
-        }),
-      });
-
-      jest
-        .spyOn(response, 'json')
-        .mockImplementation(() => Promise.resolve(mockResponse));
-      return response;
-    };
-
-    global.fetch = jest
-      .fn()
-      .mockImplementation(() => Promise.resolve(createMockResponse()));
-
-    renderComponent();
-
-    await screen.findByTestId('adhoc-filter-control');
-
-    const component = screen.getByTestId('adhoc-filter-control');
-    expect(component).toBeInTheDocument();
-  });
+    jest
+      .spyOn(response, 'json')
+      .mockImplementation(() => Promise.resolve(mockResponse));
+    return response;
+  };
+  global.fetch = jest
+    .fn()
+    .mockImplementation(() => Promise.resolve(createMockResponse()));
+  renderComponent();
+  await screen.findByTestId('adhoc-filter-control');
+  const component = screen.getByTestId('adhoc-filter-control');
+  expect(component).toBeInTheDocument();
 });

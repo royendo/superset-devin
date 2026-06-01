@@ -38,7 +38,6 @@ import fetchMock from 'fetch-mock';
 fetchMock.get('glob:*/api/v1/database/*/function_names/', {
   function_names: [],
 });
-
 jest.mock('@superset-ui/core/components/Select/Select', () => () => (
   <div data-test="mock-deprecated-select-select" />
 ));
@@ -52,12 +51,10 @@ const MockEditorHost = jest
   .mockImplementation((props: editors.EditorProps) => (
     <div data-test="editor-host">{JSON.stringify(props)}</div>
   ));
-
 jest.mock('src/core/editors', () => ({
   ...jest.requireActual('src/core/editors'),
   EditorHost: (props: editors.EditorProps) => MockEditorHost(props),
 }));
-
 const setup = (queryEditor: QueryEditor, store?: Store) =>
   render(
     <EditorWrapper
@@ -71,122 +68,139 @@ const setup = (queryEditor: QueryEditor, store?: Store) =>
     />,
     {
       useRedux: true,
-      ...(store && { store }),
+      ...(store && {
+        store,
+      }),
     },
   );
-
-// eslint-disable-next-line no-restricted-globals -- TODO: Migrate from describe blocks
-describe('EditorWrapper', () => {
-  beforeEach(() => {
-    MockEditorHost.mockClear();
-  });
-
-  test('renders editor including sql value', async () => {
-    const store = createStore(initialState, reducerIndex);
-    const { getByTestId } = setup(defaultQueryEditor, store);
-    await waitFor(() => expect(getByTestId('editor-host')).toBeInTheDocument());
-
-    expect(getByTestId('editor-host')).toHaveTextContent(
-      JSON.stringify({ value: defaultQueryEditor.sql }).slice(1, -1),
-    );
-  });
-
-  test('renders current sql for unrelated unsaved changes', () => {
-    const expectedSql = 'SELECT updated_column\nFROM updated_table\nWHERE';
-    const store = createStore(
-      {
-        ...initialState,
-        sqlLab: {
-          ...initialState.sqlLab,
-          unsavedQueryEditor: {
-            id: `${defaultQueryEditor.id}-other`,
-            sql: expectedSql,
-          },
+test('EditorWrapper > renders editor including sql value', async () => {
+  MockEditorHost.mockClear();
+  const store = createStore(initialState, reducerIndex);
+  const { getByTestId } = setup(defaultQueryEditor, store);
+  await waitFor(() => expect(getByTestId('editor-host')).toBeInTheDocument());
+  expect(getByTestId('editor-host')).toHaveTextContent(
+    JSON.stringify({
+      value: defaultQueryEditor.sql,
+    }).slice(1, -1),
+  );
+});
+test('EditorWrapper > renders current sql for unrelated unsaved changes', () => {
+  MockEditorHost.mockClear();
+  const expectedSql = 'SELECT updated_column\nFROM updated_table\nWHERE';
+  const store = createStore(
+    {
+      ...initialState,
+      sqlLab: {
+        ...initialState.sqlLab,
+        unsavedQueryEditor: {
+          id: `${defaultQueryEditor.id}-other`,
+          sql: expectedSql,
         },
       },
-      reducerIndex,
-    );
-    const { getByTestId } = setup(defaultQueryEditor, store);
-
-    expect(getByTestId('editor-host')).not.toHaveTextContent(
-      JSON.stringify({ value: expectedSql }).slice(1, -1),
-    );
-    expect(getByTestId('editor-host')).toHaveTextContent(
-      JSON.stringify({ value: defaultQueryEditor.sql }).slice(1, -1),
-    );
-  });
-
-  test('skips rerendering for updating cursor position', async () => {
-    const store = createStore(initialState, reducerIndex);
-    setup(defaultQueryEditor, store);
-
-    await waitFor(() => expect(MockEditorHost).toHaveBeenCalled());
-    const renderCountBeforeCursor = MockEditorHost.mock.calls.length;
-    const updatedCursorPosition = { row: 1, column: 9 };
-    act(() => {
-      store.dispatch(
-        queryEditorSetCursorPosition(defaultQueryEditor, updatedCursorPosition),
-      );
-    });
-    // Cursor position change should NOT trigger a re-render
-    expect(MockEditorHost).toHaveBeenCalledTimes(renderCountBeforeCursor);
-
-    const renderCountBeforeDb = MockEditorHost.mock.calls.length;
-    act(() => {
-      store.dispatch(queryEditorSetDb(defaultQueryEditor, 2));
-    });
-    // DB change SHOULD trigger a re-render
-    await waitFor(() =>
-      expect(MockEditorHost.mock.calls.length).toBeGreaterThan(
-        renderCountBeforeDb,
-      ),
-    );
-  });
-
-  test('clears selectedText when selection becomes empty', async () => {
-    const store = createStore(initialState, reducerIndex);
-    // Set initial selected text in store
+    },
+    reducerIndex,
+  );
+  const { getByTestId } = setup(defaultQueryEditor, store);
+  expect(getByTestId('editor-host')).not.toHaveTextContent(
+    JSON.stringify({
+      value: expectedSql,
+    }).slice(1, -1),
+  );
+  expect(getByTestId('editor-host')).toHaveTextContent(
+    JSON.stringify({
+      value: defaultQueryEditor.sql,
+    }).slice(1, -1),
+  );
+});
+test('EditorWrapper > skips rerendering for updating cursor position', async () => {
+  MockEditorHost.mockClear();
+  const store = createStore(initialState, reducerIndex);
+  setup(defaultQueryEditor, store);
+  await waitFor(() => expect(MockEditorHost).toHaveBeenCalled());
+  const renderCountBeforeCursor = MockEditorHost.mock.calls.length;
+  const updatedCursorPosition = {
+    row: 1,
+    column: 9,
+  };
+  act(() => {
     store.dispatch(
-      queryEditorSetSelectedText(defaultQueryEditor, 'SELECT * FROM table'),
+      queryEditorSetCursorPosition(defaultQueryEditor, updatedCursorPosition),
     );
-    setup(defaultQueryEditor, store);
+  });
+  // Cursor position change should NOT trigger a re-render
+  // Cursor position change should NOT trigger a re-render
+  expect(MockEditorHost).toHaveBeenCalledTimes(renderCountBeforeCursor);
+  const renderCountBeforeDb = MockEditorHost.mock.calls.length;
+  act(() => {
+    store.dispatch(queryEditorSetDb(defaultQueryEditor, 2));
+  });
+  // DB change SHOULD trigger a re-render
+  // DB change SHOULD trigger a re-render
+  await waitFor(() =>
+    expect(MockEditorHost.mock.calls.length).toBeGreaterThan(
+      renderCountBeforeDb,
+    ),
+  );
+});
+test('EditorWrapper > clears selectedText when selection becomes empty', async () => {
+  MockEditorHost.mockClear();
+  const store = createStore(initialState, reducerIndex);
+  // Set initial selected text in store
+  // Set initial selected text in store
+  store.dispatch(
+    queryEditorSetSelectedText(defaultQueryEditor, 'SELECT * FROM table'),
+  );
+  setup(defaultQueryEditor, store);
+  await waitFor(() => expect(MockEditorHost).toHaveBeenCalled());
 
-    await waitFor(() => expect(MockEditorHost).toHaveBeenCalled());
+  // Get the onSelectionChange and onReady callbacks from the mock
+  // Get the onSelectionChange and onReady callbacks from the mock
+  const lastCall =
+    MockEditorHost.mock.calls[MockEditorHost.mock.calls.length - 1][0];
+  const { onSelectionChange, onReady } = lastCall;
 
-    // Get the onSelectionChange and onReady callbacks from the mock
-    const lastCall =
-      MockEditorHost.mock.calls[MockEditorHost.mock.calls.length - 1][0];
-    const { onSelectionChange, onReady } = lastCall;
+  // Simulate editor ready with a mock handle that returns empty selection
+  // Simulate editor ready with a mock handle that returns empty selection
+  const mockHandle = {
+    getSelectedText: jest.fn().mockReturnValue(''),
+    getValue: jest.fn().mockReturnValue(''),
+    setValue: jest.fn(),
+    focus: jest.fn(),
+    moveCursorToPosition: jest.fn(),
+    scrollToLine: jest.fn(),
+  };
+  act(() => {
+    onReady(mockHandle);
+  });
 
-    // Simulate editor ready with a mock handle that returns empty selection
-    const mockHandle = {
-      getSelectedText: jest.fn().mockReturnValue(''),
-      getValue: jest.fn().mockReturnValue(''),
-      setValue: jest.fn(),
-      focus: jest.fn(),
-      moveCursorToPosition: jest.fn(),
-      scrollToLine: jest.fn(),
-    };
-    act(() => {
-      onReady(mockHandle);
-    });
+  // Simulate selection change with empty selection (cursor moved without selecting)
+  // Simulate selection change with empty selection (cursor moved without selecting)
+  act(() => {
+    onSelectionChange([
+      {
+        start: {
+          line: 0,
+          column: 5,
+        },
+        end: {
+          line: 0,
+          column: 5,
+        },
+      },
+    ]);
+  });
 
-    // Simulate selection change with empty selection (cursor moved without selecting)
-    act(() => {
-      onSelectionChange([
-        { start: { line: 0, column: 5 }, end: { line: 0, column: 5 } },
-      ]);
-    });
-
-    // Verify selectedText was cleared in the store
-    await waitFor(() => {
-      const state = store.getState() as unknown as {
-        sqlLab: { queryEditors: QueryEditor[] };
+  // Verify selectedText was cleared in the store
+  // Verify selectedText was cleared in the store
+  await waitFor(() => {
+    const state = store.getState() as unknown as {
+      sqlLab: {
+        queryEditors: QueryEditor[];
       };
-      const editor = state.sqlLab.queryEditors.find(
-        qe => qe.id === defaultQueryEditor.id,
-      );
-      expect(editor?.selectedText).toBeFalsy();
-    });
+    };
+    const editor = state.sqlLab.queryEditors.find(
+      qe => qe.id === defaultQueryEditor.id,
+    );
+    expect(editor?.selectedText).toBeFalsy();
   });
 });

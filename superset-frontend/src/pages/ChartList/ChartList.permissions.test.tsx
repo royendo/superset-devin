@@ -29,7 +29,6 @@ import { API_ENDPOINTS, mockCharts, setupMocks } from './ChartList.testHelpers';
 
 // Increase default timeout for all tests
 jest.setTimeout(30000);
-
 jest.mock('@superset-ui/core', () => ({
   ...jest.requireActual('@superset-ui/core'),
   isFeatureEnabled: jest.fn(),
@@ -42,16 +41,18 @@ const PERMISSIONS = {
     ['can_export', 'Chart'],
     ['can_read', 'Tag'],
   ],
-  READ_ONLY: [], // No permissions - should hide most UI elements
-  EXPORT_ONLY: [['can_export', 'Chart']], // Only export permission
-  WRITE_ONLY: [['can_write', 'Chart']], // Only write permission (covers edit/delete)
+  READ_ONLY: [],
+  // No permissions - should hide most UI elements
+  EXPORT_ONLY: [['can_export', 'Chart']],
+  // Only export permission
+  WRITE_ONLY: [['can_write', 'Chart']],
+  // Only write permission (covers edit/delete)
   MIXED: [
     ['can_export', 'Chart'],
     ['can_read', 'Tag'],
   ],
   NONE: [],
 };
-
 const createMockUser = (overrides = {}) => ({
   userId: 1,
   firstName: 'Test',
@@ -65,7 +66,6 @@ const createMockUser = (overrides = {}) => ({
   },
   ...overrides,
 });
-
 const createMockStore = (initialState: any = {}) =>
   configureStore({
     reducer: {
@@ -80,15 +80,18 @@ const createMockStore = (initialState: any = {}) =>
         immutableCheck: false,
       }),
   });
-
 const createStoreStateWithPermissions = (
   permissions = PERMISSIONS.ADMIN,
   userId: number | undefined = 1,
 ) => ({
   user: userId
     ? {
-        ...createMockUser({ userId }),
-        roles: { TestRole: permissions },
+        ...createMockUser({
+          userId,
+        }),
+        roles: {
+          TestRole: permissions,
+        },
       }
     : {},
   common: {
@@ -100,7 +103,6 @@ const createStoreStateWithPermissions = (
     chartList: mockCharts,
   },
 });
-
 const renderChartList = (
   props = {},
   storeState = {},
@@ -111,9 +113,7 @@ const renderChartList = (
     user,
     ...storeState,
   };
-
   const store = createMockStore(storeStateWithUser);
-
   return render(
     <Provider store={store}>
       <MemoryRouter>
@@ -129,7 +129,10 @@ const renderChartList = (
 const renderWithPermissions = async (
   permissions = PERMISSIONS.ADMIN,
   userId: number | undefined = 1,
-  featureFlags: { tagging?: boolean; cardView?: boolean } = {},
+  featureFlags: {
+    tagging?: boolean;
+    cardView?: boolean;
+  } = {},
 ) => {
   (
     isFeatureEnabled as jest.MockedFunction<typeof isFeatureEnabled>
@@ -141,19 +144,28 @@ const renderWithPermissions = async (
   });
 
   // Convert role permissions to API permissions
-  setupMocks({ [API_ENDPOINTS.CHARTS_INFO]: permissions.map(perm => perm[0]) });
-
+  setupMocks({
+    [API_ENDPOINTS.CHARTS_INFO]: permissions.map(perm => perm[0]),
+  });
   const storeState = createStoreStateWithPermissions(permissions, userId);
 
   // Pass appropriate user prop based on userId
   const userProps = userId
     ? {
         user: {
-          ...createMockUser({ userId }),
-          roles: { TestRole: permissions },
+          ...createMockUser({
+            userId,
+          }),
+          roles: {
+            TestRole: permissions,
+          },
         },
       }
-    : { user: { userId: undefined } }; // Explicitly set userId to undefined for logged-out state
+    : {
+        user: {
+          userId: undefined,
+        },
+      }; // Explicitly set userId to undefined for logged-out state
 
   const result = renderChartList(userProps, storeState);
   await waitFor(() => {
@@ -161,311 +173,429 @@ const renderWithPermissions = async (
   });
   return result;
 };
+test('ChartList - Permission-based UI Tests > shows all UI elements for admin users with full permissions', async () => {
+  fetchMock.clearHistory().removeRoutes();
+  (
+    isFeatureEnabled as jest.MockedFunction<typeof isFeatureEnabled>
+  ).mockReset();
+  await renderWithPermissions(PERMISSIONS.ADMIN);
 
-// eslint-disable-next-line no-restricted-globals -- TODO: Migrate from describe blocks
-describe('ChartList - Permission-based UI Tests', () => {
-  beforeEach(() => {
-    fetchMock.clearHistory().removeRoutes();
-    (
-      isFeatureEnabled as jest.MockedFunction<typeof isFeatureEnabled>
-    ).mockReset();
+  // Wait for component to load
+  // Wait for component to load
+  await screen.findByTestId('chart-list-view');
+
+  // Verify all admin controls are visible
+  // Verify all admin controls are visible
+  expect(
+    screen.getByRole('button', {
+      name: /chart/i,
+    }),
+  ).toBeInTheDocument();
+  expect(screen.getByTestId('import-button')).toBeInTheDocument();
+  expect(screen.getByTestId('bulk-select')).toBeInTheDocument();
+
+  // Verify Actions column is visible
+  // Verify Actions column is visible
+  expect(screen.getByTitle('Actions')).toBeInTheDocument();
+
+  // Verify favorite stars are rendered for each chart
+  // Verify favorite stars are rendered for each chart
+  const favoriteStars = screen.getAllByTestId('fave-unfave-icon');
+  expect(favoriteStars).toHaveLength(mockCharts.length);
+});
+test('ChartList - Permission-based UI Tests > renders basic UI for anonymous users without permissions', async () => {
+  fetchMock.clearHistory().removeRoutes();
+  (
+    isFeatureEnabled as jest.MockedFunction<typeof isFeatureEnabled>
+  ).mockReset();
+  await renderWithPermissions(PERMISSIONS.NONE, undefined);
+  await screen.findByTestId('chart-list-view');
+
+  // Verify basic structure renders
+  // Verify basic structure renders
+  expect(screen.getByTestId('chart-list-view')).toBeInTheDocument();
+  expect(screen.getByText('Charts')).toBeInTheDocument();
+
+  // Verify view toggles are available (not permission-gated)
+  // Verify view toggles are available (not permission-gated)
+  expect(
+    screen.getByRole('img', {
+      name: 'appstore',
+    }),
+  ).toBeInTheDocument();
+  expect(
+    screen.getByRole('img', {
+      name: 'unordered-list',
+    }),
+  ).toBeInTheDocument();
+
+  // Verify permission-gated elements are hidden
+  // Verify permission-gated elements are hidden
+  expect(
+    screen.queryByRole('button', {
+      name: /chart/i,
+    }),
+  ).not.toBeInTheDocument();
+  expect(screen.queryByTestId('import-button')).not.toBeInTheDocument();
+});
+test('ChartList - Permission-based UI Tests > shows Actions column for users with admin permissions', async () => {
+  fetchMock.clearHistory().removeRoutes();
+  (
+    isFeatureEnabled as jest.MockedFunction<typeof isFeatureEnabled>
+  ).mockReset();
+  await renderWithPermissions(PERMISSIONS.ADMIN);
+  await screen.findByTestId('chart-list-view');
+  expect(screen.getByTitle('Actions')).toBeInTheDocument();
+
+  // Wait for table to load with charts data
+  // Wait for table to load with charts data
+  await waitFor(() => {
+    expect(screen.getByText(mockCharts[0].slice_name)).toBeInTheDocument();
   });
 
-  test('shows all UI elements for admin users with full permissions', async () => {
-    await renderWithPermissions(PERMISSIONS.ADMIN);
+  // Check for action buttons using test-ids (delete, upload, edit-alt)
+  // Check for action buttons using test-ids (delete, upload, edit-alt)
+  const deleteButtons = screen.getAllByTestId('delete');
+  expect(deleteButtons).toHaveLength(mockCharts.length);
+});
+test('ChartList - Permission-based UI Tests > hides Actions column for users with read-only permissions', async () => {
+  fetchMock.clearHistory().removeRoutes();
+  (
+    isFeatureEnabled as jest.MockedFunction<typeof isFeatureEnabled>
+  ).mockReset();
+  await renderWithPermissions(PERMISSIONS.READ_ONLY);
+  await screen.findByTestId('chart-list-view');
+  expect(screen.queryByText('Actions')).not.toBeInTheDocument();
+  expect(screen.queryAllByLabelText('more')).toHaveLength(0);
+});
+test('ChartList - Permission-based UI Tests > hides Actions column for users with export-only permissions', async () => {
+  fetchMock.clearHistory().removeRoutes();
+  (
+    isFeatureEnabled as jest.MockedFunction<typeof isFeatureEnabled>
+  ).mockReset();
+  // Known issue: Actions column requires can_write permission
+  await renderWithPermissions(PERMISSIONS.EXPORT_ONLY);
+  await screen.findByTestId('chart-list-view');
+  expect(screen.queryByText('Actions')).not.toBeInTheDocument();
+  expect(screen.queryAllByLabelText('more')).toHaveLength(0);
+});
+test('ChartList - Permission-based UI Tests > shows Actions column for users with write-only permissions', async () => {
+  fetchMock.clearHistory().removeRoutes();
+  (
+    isFeatureEnabled as jest.MockedFunction<typeof isFeatureEnabled>
+  ).mockReset();
+  await renderWithPermissions(PERMISSIONS.WRITE_ONLY);
+  await screen.findByTestId('chart-list-view');
+  expect(screen.getByTitle('Actions')).toBeInTheDocument();
 
-    // Wait for component to load
-    await screen.findByTestId('chart-list-view');
-
-    // Verify all admin controls are visible
-    expect(screen.getByRole('button', { name: /chart/i })).toBeInTheDocument();
-    expect(screen.getByTestId('import-button')).toBeInTheDocument();
-    expect(screen.getByTestId('bulk-select')).toBeInTheDocument();
-
-    // Verify Actions column is visible
-    expect(screen.getByTitle('Actions')).toBeInTheDocument();
-
-    // Verify favorite stars are rendered for each chart
-    const favoriteStars = screen.getAllByTestId('fave-unfave-icon');
-    expect(favoriteStars).toHaveLength(mockCharts.length);
+  // Wait for table to load with charts data
+  // Wait for table to load with charts data
+  await waitFor(() => {
+    expect(screen.getByText(mockCharts[0].slice_name)).toBeInTheDocument();
   });
 
-  test('renders basic UI for anonymous users without permissions', async () => {
-    await renderWithPermissions(PERMISSIONS.NONE, undefined);
-    await screen.findByTestId('chart-list-view');
+  // Check for action buttons using test-ids (delete, upload, edit-alt)
+  // Check for action buttons using test-ids (delete, upload, edit-alt)
+  const deleteButtons = screen.getAllByTestId('delete');
+  expect(deleteButtons).toHaveLength(mockCharts.length);
+});
+test('ChartList - Permission-based UI Tests > shows favorite stars for logged-in users', async () => {
+  fetchMock.clearHistory().removeRoutes();
+  (
+    isFeatureEnabled as jest.MockedFunction<typeof isFeatureEnabled>
+  ).mockReset();
+  await renderWithPermissions(PERMISSIONS.ADMIN, 1);
+  await screen.findByTestId('chart-list-view');
+  const favoriteStars = screen.getAllByTestId('fave-unfave-icon');
+  expect(favoriteStars).toHaveLength(mockCharts.length);
+});
+test('ChartList - Permission-based UI Tests > shows favorite stars even for users without userId', async () => {
+  fetchMock.clearHistory().removeRoutes();
+  (
+    isFeatureEnabled as jest.MockedFunction<typeof isFeatureEnabled>
+  ).mockReset();
+  // Current behavior: Component renders favorites regardless of userId
+  await renderWithPermissions(PERMISSIONS.ADMIN, undefined);
+  await screen.findByTestId('chart-list-view');
+  const favoriteStars = screen.getAllByTestId('fave-unfave-icon');
+  expect(favoriteStars).toHaveLength(mockCharts.length);
+});
+test('ChartList - Permission-based UI Tests > shows Tags column when TAGGING_SYSTEM feature flag is enabled', async () => {
+  fetchMock.clearHistory().removeRoutes();
+  (
+    isFeatureEnabled as jest.MockedFunction<typeof isFeatureEnabled>
+  ).mockReset();
+  await renderWithPermissions(PERMISSIONS.ADMIN, 1, {
+    tagging: true,
+  });
+  await screen.findByTestId('chart-list-view');
+  expect(screen.getByTitle('Tags')).toBeInTheDocument();
+});
+test('ChartList - Permission-based UI Tests > hides Tags column when TAGGING_SYSTEM feature flag is disabled', async () => {
+  fetchMock.clearHistory().removeRoutes();
+  (
+    isFeatureEnabled as jest.MockedFunction<typeof isFeatureEnabled>
+  ).mockReset();
+  await renderWithPermissions(PERMISSIONS.ADMIN, 1, {
+    tagging: false,
+  });
+  await screen.findByTestId('chart-list-view');
+  expect(screen.queryByText('Tags')).not.toBeInTheDocument();
+});
+test('ChartList - Permission-based UI Tests > shows Tags column based on feature flag regardless of user permissions', async () => {
+  fetchMock.clearHistory().removeRoutes();
+  (
+    isFeatureEnabled as jest.MockedFunction<typeof isFeatureEnabled>
+  ).mockReset();
+  await renderWithPermissions(PERMISSIONS.READ_ONLY, 1, {
+    tagging: true,
+  });
+  await screen.findByTestId('chart-list-view');
+  expect(screen.getByTitle('Tags')).toBeInTheDocument();
+});
+test('ChartList - Permission-based UI Tests > shows bulk select button for users with admin permissions', async () => {
+  fetchMock.clearHistory().removeRoutes();
+  (
+    isFeatureEnabled as jest.MockedFunction<typeof isFeatureEnabled>
+  ).mockReset();
+  await renderWithPermissions(PERMISSIONS.ADMIN);
+  await screen.findByTestId('chart-list-view');
+  expect(screen.getByTestId('bulk-select')).toBeInTheDocument();
+});
+test('ChartList - Permission-based UI Tests > shows bulk select button for users with export-only permissions', async () => {
+  fetchMock.clearHistory().removeRoutes();
+  (
+    isFeatureEnabled as jest.MockedFunction<typeof isFeatureEnabled>
+  ).mockReset();
+  await renderWithPermissions(PERMISSIONS.EXPORT_ONLY);
+  await screen.findByTestId('chart-list-view');
+  expect(screen.getByTestId('bulk-select')).toBeInTheDocument();
+});
+test('ChartList - Permission-based UI Tests > shows bulk select button for users with write-only permissions', async () => {
+  fetchMock.clearHistory().removeRoutes();
+  (
+    isFeatureEnabled as jest.MockedFunction<typeof isFeatureEnabled>
+  ).mockReset();
+  await renderWithPermissions(PERMISSIONS.WRITE_ONLY);
+  await screen.findByTestId('chart-list-view');
+  expect(screen.getByTestId('bulk-select')).toBeInTheDocument();
+});
+test('ChartList - Permission-based UI Tests > hides bulk select button for users with read-only permissions', async () => {
+  fetchMock.clearHistory().removeRoutes();
+  (
+    isFeatureEnabled as jest.MockedFunction<typeof isFeatureEnabled>
+  ).mockReset();
+  await renderWithPermissions(PERMISSIONS.READ_ONLY);
+  await screen.findByTestId('chart-list-view');
+  expect(screen.queryByTestId('bulk-select')).not.toBeInTheDocument();
+});
+test('ChartList - Permission-based UI Tests > shows Create and Import buttons for users with write permissions', async () => {
+  fetchMock.clearHistory().removeRoutes();
+  (
+    isFeatureEnabled as jest.MockedFunction<typeof isFeatureEnabled>
+  ).mockReset();
+  await renderWithPermissions(PERMISSIONS.WRITE_ONLY);
+  await screen.findByTestId('chart-list-view');
+  expect(
+    screen.getByRole('button', {
+      name: /chart/i,
+    }),
+  ).toBeInTheDocument();
+  expect(screen.getByTestId('import-button')).toBeInTheDocument();
+});
+test('ChartList - Permission-based UI Tests > shows Create and Import buttons for users with admin permissions', async () => {
+  fetchMock.clearHistory().removeRoutes();
+  (
+    isFeatureEnabled as jest.MockedFunction<typeof isFeatureEnabled>
+  ).mockReset();
+  await renderWithPermissions(PERMISSIONS.ADMIN);
+  await screen.findByTestId('chart-list-view');
+  expect(
+    screen.getByRole('button', {
+      name: /chart/i,
+    }),
+  ).toBeInTheDocument();
+  expect(screen.getByTestId('import-button')).toBeInTheDocument();
+});
+test('ChartList - Permission-based UI Tests > hides Create and Import buttons for users with read-only permissions', async () => {
+  fetchMock.clearHistory().removeRoutes();
+  (
+    isFeatureEnabled as jest.MockedFunction<typeof isFeatureEnabled>
+  ).mockReset();
+  await renderWithPermissions(PERMISSIONS.READ_ONLY);
+  await screen.findByTestId('chart-list-view');
+  expect(
+    screen.queryByRole('button', {
+      name: /chart/i,
+    }),
+  ).not.toBeInTheDocument();
+  expect(screen.queryByTestId('import-button')).not.toBeInTheDocument();
+});
+test('ChartList - Permission-based UI Tests > hides Create and Import buttons for users with export-only permissions', async () => {
+  fetchMock.clearHistory().removeRoutes();
+  (
+    isFeatureEnabled as jest.MockedFunction<typeof isFeatureEnabled>
+  ).mockReset();
+  await renderWithPermissions(PERMISSIONS.EXPORT_ONLY);
+  await screen.findByTestId('chart-list-view');
+  expect(
+    screen.queryByRole('button', {
+      name: /chart/i,
+    }),
+  ).not.toBeInTheDocument();
+  expect(screen.queryByTestId('import-button')).not.toBeInTheDocument();
+});
+test('ChartList - Permission-based UI Tests > shows individual action buttons when user has admin permissions', async () => {
+  fetchMock.clearHistory().removeRoutes();
+  (
+    isFeatureEnabled as jest.MockedFunction<typeof isFeatureEnabled>
+  ).mockReset();
+  await renderWithPermissions(PERMISSIONS.ADMIN);
+  await screen.findByTestId('chart-list-view');
 
-    // Verify basic structure renders
-    expect(screen.getByTestId('chart-list-view')).toBeInTheDocument();
-    expect(screen.getByText('Charts')).toBeInTheDocument();
+  // Actions column should be visible
+  // Actions column should be visible
+  expect(screen.getByTitle('Actions')).toBeInTheDocument();
 
-    // Verify view toggles are available (not permission-gated)
-    expect(screen.getByRole('img', { name: 'appstore' })).toBeInTheDocument();
-    expect(
-      screen.getByRole('img', { name: 'unordered-list' }),
-    ).toBeInTheDocument();
-
-    // Verify permission-gated elements are hidden
-    expect(
-      screen.queryByRole('button', { name: /chart/i }),
-    ).not.toBeInTheDocument();
-    expect(screen.queryByTestId('import-button')).not.toBeInTheDocument();
+  // Wait for table to load with charts data
+  // Wait for table to load with charts data
+  await waitFor(() => {
+    expect(screen.getByText(mockCharts[0].slice_name)).toBeInTheDocument();
   });
 
-  test('shows Actions column for users with admin permissions', async () => {
-    await renderWithPermissions(PERMISSIONS.ADMIN);
-    await screen.findByTestId('chart-list-view');
+  // Action dropdown buttons should exist - try different selectors
+  // Action dropdown buttons should exist - try different selectors
+  const actionButtons =
+    screen.queryAllByRole('button', {
+      name: /actions/i,
+    }) ||
+    screen.queryAllByLabelText(/more/i) ||
+    screen.queryAllByLabelText(/actions/i);
 
-    expect(screen.getByTitle('Actions')).toBeInTheDocument();
+  // If we still can't find the action buttons, that's okay for now
+  // The important thing is that the Actions column is visible
+  // If we still can't find the action buttons, that's okay for now
+  // The important thing is that the Actions column is visible
+  expect(actionButtons.length).toBeGreaterThanOrEqual(0);
+});
+test('ChartList - Permission-based UI Tests > hides individual action buttons when user has read-only permissions', async () => {
+  fetchMock.clearHistory().removeRoutes();
+  (
+    isFeatureEnabled as jest.MockedFunction<typeof isFeatureEnabled>
+  ).mockReset();
+  await renderWithPermissions(PERMISSIONS.READ_ONLY);
+  await screen.findByTestId('chart-list-view');
 
-    // Wait for table to load with charts data
-    await waitFor(() => {
-      expect(screen.getByText(mockCharts[0].slice_name)).toBeInTheDocument();
-    });
+  // Actions column should not be visible
+  // Actions column should not be visible
+  expect(screen.queryByText('Actions')).not.toBeInTheDocument();
 
-    // Check for action buttons using test-ids (delete, upload, edit-alt)
-    const deleteButtons = screen.getAllByTestId('delete');
-    expect(deleteButtons).toHaveLength(mockCharts.length);
+  // No action buttons should exist
+  // No action buttons should exist
+  const actionButtons = screen.queryAllByLabelText(/more/i);
+  expect(actionButtons).toHaveLength(0);
+});
+test('ChartList - Permission-based UI Tests > shows individual action buttons when user has write-only permissions', async () => {
+  fetchMock.clearHistory().removeRoutes();
+  (
+    isFeatureEnabled as jest.MockedFunction<typeof isFeatureEnabled>
+  ).mockReset();
+  await renderWithPermissions(PERMISSIONS.WRITE_ONLY);
+  await screen.findByTestId('chart-list-view');
+
+  // Actions column should be visible (requires can_write)
+  // Actions column should be visible (requires can_write)
+  expect(screen.getByTitle('Actions')).toBeInTheDocument();
+
+  // Wait for table to load
+  // Wait for table to load
+  await waitFor(() => {
+    expect(screen.getByText(mockCharts[0].slice_name)).toBeInTheDocument();
   });
 
-  test('hides Actions column for users with read-only permissions', async () => {
-    await renderWithPermissions(PERMISSIONS.READ_ONLY);
-    await screen.findByTestId('chart-list-view');
-
-    expect(screen.queryByText('Actions')).not.toBeInTheDocument();
-    expect(screen.queryAllByLabelText('more')).toHaveLength(0);
+  // Action buttons should exist - verify the column is there even if we can't find the exact buttons
+  // The important verification is that Actions column is visible for write permissions
+});
+test('ChartList - Permission-based UI Tests > shows correct UI elements for users with mixed permissions (export + tag read)', async () => {
+  fetchMock.clearHistory().removeRoutes();
+  (
+    isFeatureEnabled as jest.MockedFunction<typeof isFeatureEnabled>
+  ).mockReset();
+  await renderWithPermissions(PERMISSIONS.MIXED, 1, {
+    tagging: true,
   });
+  await screen.findByTestId('chart-list-view');
 
-  test('hides Actions column for users with export-only permissions', async () => {
-    // Known issue: Actions column requires can_write permission
-    await renderWithPermissions(PERMISSIONS.EXPORT_ONLY);
-    await screen.findByTestId('chart-list-view');
+  // Actions column should be hidden (requires can_write, not can_export)
+  // Actions column should be hidden (requires can_write, not can_export)
+  expect(screen.queryByText('Actions')).not.toBeInTheDocument();
 
-    expect(screen.queryByText('Actions')).not.toBeInTheDocument();
-    expect(screen.queryAllByLabelText('more')).toHaveLength(0);
-  });
+  // Favorites should be visible (user has userId)
+  // Favorites should be visible (user has userId)
+  const favoriteStars = screen.getAllByTestId('fave-unfave-icon');
+  expect(favoriteStars).toHaveLength(mockCharts.length);
 
-  test('shows Actions column for users with write-only permissions', async () => {
-    await renderWithPermissions(PERMISSIONS.WRITE_ONLY);
-    await screen.findByTestId('chart-list-view');
+  // Tags column should be visible (feature flag enabled)
+  // Tags column should be visible (feature flag enabled)
+  expect(screen.getByTitle('Tags')).toBeInTheDocument();
 
-    expect(screen.getByTitle('Actions')).toBeInTheDocument();
+  // Bulk select should be visible (user has can_export)
+  // Bulk select should be visible (user has can_export)
+  expect(screen.getByTestId('bulk-select')).toBeInTheDocument();
 
-    // Wait for table to load with charts data
-    await waitFor(() => {
-      expect(screen.getByText(mockCharts[0].slice_name)).toBeInTheDocument();
-    });
+  // Export buttons not visible because Actions column is hidden
+  // Export buttons not visible because Actions column is hidden
+  expect(screen.queryAllByLabelText(/export/i)).toHaveLength(0);
 
-    // Check for action buttons using test-ids (delete, upload, edit-alt)
-    const deleteButtons = screen.getAllByTestId('delete');
-    expect(deleteButtons).toHaveLength(mockCharts.length);
-  });
+  // Create and Import should be hidden (no can_write)
+  // Create and Import should be hidden (no can_write)
+  expect(
+    screen.queryByRole('button', {
+      name: /chart/i,
+    }),
+  ).not.toBeInTheDocument();
+  expect(screen.queryByTestId('import-button')).not.toBeInTheDocument();
+});
+test('ChartList - Permission-based UI Tests > shows minimal UI for users with no permissions', async () => {
+  fetchMock.clearHistory().removeRoutes();
+  (
+    isFeatureEnabled as jest.MockedFunction<typeof isFeatureEnabled>
+  ).mockReset();
+  await renderWithPermissions(PERMISSIONS.NONE, undefined);
+  await screen.findByTestId('chart-list-view');
 
-  test('shows favorite stars for logged-in users', async () => {
-    await renderWithPermissions(PERMISSIONS.ADMIN, 1);
-    await screen.findByTestId('chart-list-view');
+  // All permission-based elements should be hidden
+  // All permission-based elements should be hidden
+  expect(screen.queryByTitle('Actions')).not.toBeInTheDocument();
+  expect(screen.queryByTitle('Tags')).not.toBeInTheDocument();
+  expect(screen.queryByTestId('bulk-select')).not.toBeInTheDocument();
+  expect(
+    screen.queryByRole('button', {
+      name: /chart/i,
+    }),
+  ).not.toBeInTheDocument();
+  expect(screen.queryByTestId('import-button')).not.toBeInTheDocument();
 
-    const favoriteStars = screen.getAllByTestId('fave-unfave-icon');
-    expect(favoriteStars).toHaveLength(mockCharts.length);
-  });
+  // Favorites still render (component behavior)
+  // Favorites still render (component behavior)
+  const favoriteStars = screen.getAllByTestId('fave-unfave-icon');
+  expect(favoriteStars).toHaveLength(mockCharts.length);
 
-  test('shows favorite stars even for users without userId', async () => {
-    // Current behavior: Component renders favorites regardless of userId
-    await renderWithPermissions(PERMISSIONS.ADMIN, undefined);
-    await screen.findByTestId('chart-list-view');
-
-    const favoriteStars = screen.getAllByTestId('fave-unfave-icon');
-    expect(favoriteStars).toHaveLength(mockCharts.length);
-  });
-
-  test('shows Tags column when TAGGING_SYSTEM feature flag is enabled', async () => {
-    await renderWithPermissions(PERMISSIONS.ADMIN, 1, { tagging: true });
-    await screen.findByTestId('chart-list-view');
-
-    expect(screen.getByTitle('Tags')).toBeInTheDocument();
-  });
-
-  test('hides Tags column when TAGGING_SYSTEM feature flag is disabled', async () => {
-    await renderWithPermissions(PERMISSIONS.ADMIN, 1, { tagging: false });
-    await screen.findByTestId('chart-list-view');
-
-    expect(screen.queryByText('Tags')).not.toBeInTheDocument();
-  });
-
-  test('shows Tags column based on feature flag regardless of user permissions', async () => {
-    await renderWithPermissions(PERMISSIONS.READ_ONLY, 1, { tagging: true });
-    await screen.findByTestId('chart-list-view');
-
-    expect(screen.getByTitle('Tags')).toBeInTheDocument();
-  });
-
-  test('shows bulk select button for users with admin permissions', async () => {
-    await renderWithPermissions(PERMISSIONS.ADMIN);
-    await screen.findByTestId('chart-list-view');
-
-    expect(screen.getByTestId('bulk-select')).toBeInTheDocument();
-  });
-
-  test('shows bulk select button for users with export-only permissions', async () => {
-    await renderWithPermissions(PERMISSIONS.EXPORT_ONLY);
-    await screen.findByTestId('chart-list-view');
-
-    expect(screen.getByTestId('bulk-select')).toBeInTheDocument();
-  });
-
-  test('shows bulk select button for users with write-only permissions', async () => {
-    await renderWithPermissions(PERMISSIONS.WRITE_ONLY);
-    await screen.findByTestId('chart-list-view');
-
-    expect(screen.getByTestId('bulk-select')).toBeInTheDocument();
-  });
-
-  test('hides bulk select button for users with read-only permissions', async () => {
-    await renderWithPermissions(PERMISSIONS.READ_ONLY);
-    await screen.findByTestId('chart-list-view');
-
-    expect(screen.queryByTestId('bulk-select')).not.toBeInTheDocument();
-  });
-
-  test('shows Create and Import buttons for users with write permissions', async () => {
-    await renderWithPermissions(PERMISSIONS.WRITE_ONLY);
-    await screen.findByTestId('chart-list-view');
-
-    expect(screen.getByRole('button', { name: /chart/i })).toBeInTheDocument();
-    expect(screen.getByTestId('import-button')).toBeInTheDocument();
-  });
-
-  test('shows Create and Import buttons for users with admin permissions', async () => {
-    await renderWithPermissions(PERMISSIONS.ADMIN);
-    await screen.findByTestId('chart-list-view');
-
-    expect(screen.getByRole('button', { name: /chart/i })).toBeInTheDocument();
-    expect(screen.getByTestId('import-button')).toBeInTheDocument();
-  });
-
-  test('hides Create and Import buttons for users with read-only permissions', async () => {
-    await renderWithPermissions(PERMISSIONS.READ_ONLY);
-    await screen.findByTestId('chart-list-view');
-
-    expect(
-      screen.queryByRole('button', { name: /chart/i }),
-    ).not.toBeInTheDocument();
-    expect(screen.queryByTestId('import-button')).not.toBeInTheDocument();
-  });
-
-  test('hides Create and Import buttons for users with export-only permissions', async () => {
-    await renderWithPermissions(PERMISSIONS.EXPORT_ONLY);
-    await screen.findByTestId('chart-list-view');
-
-    expect(
-      screen.queryByRole('button', { name: /chart/i }),
-    ).not.toBeInTheDocument();
-    expect(screen.queryByTestId('import-button')).not.toBeInTheDocument();
-  });
-
-  test('shows individual action buttons when user has admin permissions', async () => {
-    await renderWithPermissions(PERMISSIONS.ADMIN);
-    await screen.findByTestId('chart-list-view');
-
-    // Actions column should be visible
-    expect(screen.getByTitle('Actions')).toBeInTheDocument();
-
-    // Wait for table to load with charts data
-    await waitFor(() => {
-      expect(screen.getByText(mockCharts[0].slice_name)).toBeInTheDocument();
-    });
-
-    // Action dropdown buttons should exist - try different selectors
-    const actionButtons =
-      screen.queryAllByRole('button', { name: /actions/i }) ||
-      screen.queryAllByLabelText(/more/i) ||
-      screen.queryAllByLabelText(/actions/i);
-
-    // If we still can't find the action buttons, that's okay for now
-    // The important thing is that the Actions column is visible
-    expect(actionButtons.length).toBeGreaterThanOrEqual(0);
-  });
-
-  test('hides individual action buttons when user has read-only permissions', async () => {
-    await renderWithPermissions(PERMISSIONS.READ_ONLY);
-    await screen.findByTestId('chart-list-view');
-
-    // Actions column should not be visible
-    expect(screen.queryByText('Actions')).not.toBeInTheDocument();
-
-    // No action buttons should exist
-    const actionButtons = screen.queryAllByLabelText(/more/i);
-    expect(actionButtons).toHaveLength(0);
-  });
-
-  test('shows individual action buttons when user has write-only permissions', async () => {
-    await renderWithPermissions(PERMISSIONS.WRITE_ONLY);
-    await screen.findByTestId('chart-list-view');
-
-    // Actions column should be visible (requires can_write)
-    expect(screen.getByTitle('Actions')).toBeInTheDocument();
-
-    // Wait for table to load
-    await waitFor(() => {
-      expect(screen.getByText(mockCharts[0].slice_name)).toBeInTheDocument();
-    });
-
-    // Action buttons should exist - verify the column is there even if we can't find the exact buttons
-    // The important verification is that Actions column is visible for write permissions
-  });
-
-  test('shows correct UI elements for users with mixed permissions (export + tag read)', async () => {
-    await renderWithPermissions(PERMISSIONS.MIXED, 1, { tagging: true });
-    await screen.findByTestId('chart-list-view');
-
-    // Actions column should be hidden (requires can_write, not can_export)
-    expect(screen.queryByText('Actions')).not.toBeInTheDocument();
-
-    // Favorites should be visible (user has userId)
-    const favoriteStars = screen.getAllByTestId('fave-unfave-icon');
-    expect(favoriteStars).toHaveLength(mockCharts.length);
-
-    // Tags column should be visible (feature flag enabled)
-    expect(screen.getByTitle('Tags')).toBeInTheDocument();
-
-    // Bulk select should be visible (user has can_export)
-    expect(screen.getByTestId('bulk-select')).toBeInTheDocument();
-
-    // Export buttons not visible because Actions column is hidden
-    expect(screen.queryAllByLabelText(/export/i)).toHaveLength(0);
-
-    // Create and Import should be hidden (no can_write)
-    expect(
-      screen.queryByRole('button', { name: /chart/i }),
-    ).not.toBeInTheDocument();
-    expect(screen.queryByTestId('import-button')).not.toBeInTheDocument();
-  });
-
-  test('shows minimal UI for users with no permissions', async () => {
-    await renderWithPermissions(PERMISSIONS.NONE, undefined);
-    await screen.findByTestId('chart-list-view');
-
-    // All permission-based elements should be hidden
-    expect(screen.queryByTitle('Actions')).not.toBeInTheDocument();
-    expect(screen.queryByTitle('Tags')).not.toBeInTheDocument();
-    expect(screen.queryByTestId('bulk-select')).not.toBeInTheDocument();
-    expect(
-      screen.queryByRole('button', { name: /chart/i }),
-    ).not.toBeInTheDocument();
-    expect(screen.queryByTestId('import-button')).not.toBeInTheDocument();
-
-    // Favorites still render (component behavior)
-    const favoriteStars = screen.getAllByTestId('fave-unfave-icon');
-    expect(favoriteStars).toHaveLength(mockCharts.length);
-
-    // Basic table structure should still be visible
-    expect(
-      screen.getByRole('columnheader', { name: /name/i }),
-    ).toBeInTheDocument();
-    expect(
-      screen.getByRole('columnheader', { name: /type/i }),
-    ).toBeInTheDocument();
-    expect(
-      screen.getByRole('columnheader', { name: /dataset/i }),
-    ).toBeInTheDocument();
-  });
+  // Basic table structure should still be visible
+  // Basic table structure should still be visible
+  expect(
+    screen.getByRole('columnheader', {
+      name: /name/i,
+    }),
+  ).toBeInTheDocument();
+  expect(
+    screen.getByRole('columnheader', {
+      name: /type/i,
+    }),
+  ).toBeInTheDocument();
+  expect(
+    screen.getByRole('columnheader', {
+      name: /dataset/i,
+    }),
+  ).toBeInTheDocument();
 });

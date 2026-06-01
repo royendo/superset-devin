@@ -30,85 +30,95 @@ test('useDashboard excludes thumbnail_url from request', async () => {
       owners: [],
     },
   });
-
   renderHook(() => useDashboard(5));
-
   await waitFor(() => {
     const calledUrl = fetchMock.callHistory.lastCall()?.url ?? '';
     expect(calledUrl).toContain('?q=');
   });
-
   const calledUrl = fetchMock.callHistory.lastCall()?.url ?? '';
   expect(calledUrl).toContain('?q=');
   expect(calledUrl).not.toContain('thumbnail_url');
-
   fetchMock.clearHistory().removeRoutes();
 });
-
-// eslint-disable-next-line no-restricted-globals -- TODO: Migrate from describe blocks
-describe('useDashboardDatasets', () => {
-  const mockDatasets = [
+const mockDatasets = [
+  {
+    id: 1,
+    metrics: [
+      {
+        metric_name: 'count',
+        currency: {
+          symbol: 'GBP',
+          symbolPosition: 'prefix',
+        },
+      },
+      {
+        metric_name: 'revenue',
+        currency: {
+          symbol: 'USD',
+          symbolPosition: 'suffix',
+        },
+      },
+      {
+        metric_name: 'no_currency',
+      },
+    ],
+  },
+  {
+    id: 2,
+    metrics: [
+      {
+        metric_name: 'no_currency',
+      },
+    ],
+  },
+  {
+    id: 3,
+    metrics: [
+      {
+        metric_name: 'other_currency',
+        currency: {
+          symbol: 'CNY',
+          symbolPosition: 'suffix',
+        },
+      },
+    ],
+  },
+];
+test('useDashboardDatasets > adds currencyFormats to datasets', async () => {
+  fetchMock.clearHistory().removeRoutes();
+  fetchMock.get('glob:*/api/v1/dashboard/*/datasets', {
+    result: mockDatasets,
+  });
+  const { result } = renderHook(() => useDashboardDatasets(1));
+  const expectedContent = [
     {
-      id: 1,
-      metrics: [
-        {
-          metric_name: 'count',
-          currency: { symbol: 'GBP', symbolPosition: 'prefix' },
+      ...mockDatasets[0],
+      currencyFormats: {
+        count: {
+          symbol: 'GBP',
+          symbolPosition: 'prefix',
         },
-        {
-          metric_name: 'revenue',
-          currency: { symbol: 'USD', symbolPosition: 'suffix' },
+        revenue: {
+          symbol: 'USD',
+          symbolPosition: 'suffix',
         },
-        { metric_name: 'no_currency' },
-      ],
+      },
     },
     {
-      id: 2,
-      metrics: [{ metric_name: 'no_currency' }],
+      ...mockDatasets[1],
+      currencyFormats: {},
     },
     {
-      id: 3,
-      metrics: [
-        {
-          metric_name: 'other_currency',
-          currency: { symbol: 'CNY', symbolPosition: 'suffix' },
+      ...mockDatasets[2],
+      currencyFormats: {
+        other_currency: {
+          symbol: 'CNY',
+          symbolPosition: 'suffix',
         },
-      ],
+      },
     },
   ];
-
-  beforeEach(() => {
-    fetchMock.clearHistory().removeRoutes();
-  });
-
-  test('adds currencyFormats to datasets', async () => {
-    fetchMock.get('glob:*/api/v1/dashboard/*/datasets', {
-      result: mockDatasets,
-    });
-
-    const { result } = renderHook(() => useDashboardDatasets(1));
-
-    const expectedContent = [
-      {
-        ...mockDatasets[0],
-        currencyFormats: {
-          count: { symbol: 'GBP', symbolPosition: 'prefix' },
-          revenue: { symbol: 'USD', symbolPosition: 'suffix' },
-        },
-      },
-      {
-        ...mockDatasets[1],
-        currencyFormats: {},
-      },
-      {
-        ...mockDatasets[2],
-        currencyFormats: {
-          other_currency: { symbol: 'CNY', symbolPosition: 'suffix' },
-        },
-      },
-    ];
-    await waitFor(() => {
-      expect(result.current.result).toEqual(expectedContent);
-    });
+  await waitFor(() => {
+    expect(result.current.result).toEqual(expectedContent);
   });
 });
