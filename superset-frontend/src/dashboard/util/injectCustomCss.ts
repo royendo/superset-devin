@@ -17,6 +17,8 @@
  * under the License.
  */
 
+import sanitizeCss from './sanitizeCss';
+
 function createStyleElement(className: string) {
   const style = document.createElement('style');
   style.className = className;
@@ -39,10 +41,13 @@ export default function injectCustomCss(css: string) {
   const style: HTMLStyleElement =
     document.querySelector(`.${className}`) || createStyleElement(className);
 
+  const safeCss = sanitizeCss(css);
+
   if ('styleSheet' in style) {
-    (style as HTMLStyleElement & MysteryStyleElement).styleSheet.cssText = css;
+    (style as HTMLStyleElement & MysteryStyleElement).styleSheet.cssText =
+      safeCss;
   } else {
-    style.innerHTML = css;
+    style.innerHTML = safeCss;
   }
 
   /**
