@@ -22,7 +22,7 @@ Pydantic schemas for theme-related responses
 from __future__ import annotations
 
 from datetime import datetime
-from typing import Annotated, Any, Dict, List, Literal
+from typing import Annotated, Any, Literal
 
 from pydantic import (
     BaseModel,
@@ -71,7 +71,7 @@ class ThemeFilter(ColumnOperator):
         ...,
         description="Operator to use.",
     )
-    value: str | int | float | bool | List[str | int | float | bool] = Field(
+    value: str | int | float | bool | list[str | int | float | bool] = Field(
         ..., description="Value to filter by (type depends on col and opr)"
     )
 
@@ -80,7 +80,7 @@ class ThemeInfo(BaseModel):
     id: int | None = Field(None, description="Theme ID")
     uuid: str | None = Field(None, description="Theme UUID")
     theme_name: str | None = Field(None, description="Theme display name")
-    json_data: Dict[str, Any] | None = Field(
+    json_data: dict[str, Any] | None = Field(
         None,
         description="Theme token configuration as a parsed dictionary",
     )
@@ -103,7 +103,7 @@ class ThemeInfo(BaseModel):
     )
 
     @model_serializer(mode="wrap")
-    def _filter_fields_by_context(self, serializer: Any, info: Any) -> Dict[str, Any]:
+    def _filter_fields_by_context(self, serializer: Any, info: Any) -> dict[str, Any]:
         """Filter fields based on serialization context.
 
         If context contains 'select_columns', only include those fields.
@@ -121,7 +121,7 @@ class ThemeInfo(BaseModel):
 
 
 class ThemeList(BaseModel):
-    themes: List[ThemeInfo]
+    themes: list[ThemeInfo]
     count: int
     total_count: int
     page: int
@@ -129,23 +129,23 @@ class ThemeList(BaseModel):
     total_pages: int
     has_previous: bool
     has_next: bool
-    columns_requested: List[str] = Field(
+    columns_requested: list[str] = Field(
         default_factory=list,
         description="Requested columns for the response",
     )
-    columns_loaded: List[str] = Field(
+    columns_loaded: list[str] = Field(
         default_factory=list,
         description="Columns that were actually loaded for each theme",
     )
-    columns_available: List[str] = Field(
+    columns_available: list[str] = Field(
         default_factory=list,
         description="All columns available for selection via select_columns parameter",
     )
-    sortable_columns: List[str] = Field(
+    sortable_columns: list[str] = Field(
         default_factory=list,
         description="Columns that can be used with order_column parameter",
     )
-    filters_applied: List[ThemeFilter] = Field(
+    filters_applied: list[ThemeFilter] = Field(
         default_factory=list,
         description="List of advanced filter dicts applied to the query.",
     )
@@ -158,7 +158,7 @@ class ListThemesRequest(MetadataCacheControl):
     """Request schema for list_themes."""
 
     filters: Annotated[
-        List[ThemeFilter],
+        list[ThemeFilter],
         Field(
             default_factory=list,
             description="List of filter objects (column, operator, value). Cannot be "
@@ -166,7 +166,7 @@ class ListThemesRequest(MetadataCacheControl):
         ),
     ]
     select_columns: Annotated[
-        List[str],
+        list[str],
         Field(
             default_factory=list,
             description="List of columns to select. Defaults to common columns if not "
@@ -206,18 +206,18 @@ class ListThemesRequest(MetadataCacheControl):
 
     @field_validator("filters", mode="before")
     @classmethod
-    def parse_filters(cls, v: Any) -> List[ThemeFilter]:
+    def parse_filters(cls, v: Any) -> list[ThemeFilter]:
         """Accept both JSON string and list of objects."""
         return parse_json_or_model_list(v, ThemeFilter, "filters")
 
     @field_validator("select_columns", mode="before")
     @classmethod
-    def parse_columns(cls, v: Any) -> List[str]:
+    def parse_columns(cls, v: Any) -> list[str]:
         """Accept JSON array, list, or comma-separated string."""
         return parse_json_or_list(v, "select_columns")
 
     @model_validator(mode="after")
-    def validate_search_and_filters(self) -> "ListThemesRequest":
+    def validate_search_and_filters(self) -> ListThemesRequest:
         """Prevent using both search and filters simultaneously."""
         if self.search and self.filters:
             raise ValueError(
@@ -241,7 +241,7 @@ class ThemeError(BaseModel):
         return sanitize_for_llm_context(value, field_path=("error",))
 
     @classmethod
-    def create(cls, error: str, error_type: str) -> "ThemeError":
+    def create(cls, error: str, error_type: str) -> ThemeError:
         """Create a standardized ThemeError with timestamp."""
         from datetime import datetime, timezone
 
@@ -280,7 +280,7 @@ def serialize_theme_object(obj: Any) -> ThemeInfo | None:
     if not obj:
         return None
 
-    parsed_json_data: Dict[str, Any] | None = None
+    parsed_json_data: dict[str, Any] | None = None
     if (raw_json_data := getattr(obj, "json_data", None)) is not None:
         if isinstance(raw_json_data, dict):
             parsed_json_data = raw_json_data

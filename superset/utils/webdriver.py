@@ -372,10 +372,8 @@ class WebDriverPlaywright(WebDriverProxy):
                         )
                         if img is None:
                             logger.warning(
-                                (
-                                    "Tiled screenshot failed, "
-                                    "falling back to standard screenshot"
-                                )
+                                "Tiled screenshot failed, "
+                                "falling back to standard screenshot"
                             )
                             img = WebDriverPlaywright._get_screenshot(
                                 page, element, element_name

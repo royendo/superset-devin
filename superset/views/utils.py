@@ -17,8 +17,9 @@
 import contextlib
 import logging
 from collections import defaultdict
+from collections.abc import Callable
 from functools import wraps
-from typing import Any, Callable, DefaultDict, Optional, Union
+from typing import Any
 from urllib import parse
 
 import msgpack
@@ -145,7 +146,7 @@ def get_config_value(key: str) -> Any:
 
 def get_permissions(
     user: User,
-) -> tuple[dict[str, list[tuple[str]]], DefaultDict[str, list[str]]]:
+) -> tuple[dict[str, list[tuple[str]]], defaultdict[str, list[str]]]:
     if not user.roles and not user.groups:
         raise AttributeError("User object does not have roles or groups")
 
@@ -187,10 +188,10 @@ def loads_request_json(request_json_data: str) -> dict[Any, Any]:
 
 
 def get_form_data(
-    slice_id: Optional[int] = None,
+    slice_id: int | None = None,
     use_slice_data: bool = False,
-    initial_form_data: Optional[dict[str, Any]] = None,
-) -> tuple[dict[str, Any], Optional[Slice]]:
+    initial_form_data: dict[str, Any] | None = None,
+) -> tuple[dict[str, Any], Slice | None]:
     form_data: dict[str, Any] = initial_form_data or {}
 
     if has_request_context():
@@ -273,8 +274,8 @@ def add_sqllab_custom_filters(form_data: dict[Any, Any]) -> Any:
 
 
 def get_datasource_info(
-    datasource_id: Optional[int], datasource_type: Optional[str], form_data: FormData
-) -> tuple[int, Optional[str]]:
+    datasource_id: int | None, datasource_type: str | None, form_data: FormData
+) -> tuple[int, str | None]:
     """
     Compatibility layer for handling of datasource info
 
@@ -306,7 +307,7 @@ def get_datasource_info(
 
 
 def apply_display_max_row_limit(
-    sql_results: dict[str, Any], rows: Optional[int] = None
+    sql_results: dict[str, Any], rows: int | None = None
 ) -> dict[str, Any]:
     """
     Given a `sql_results` nested structure, applies a limit to the number of rows
@@ -483,8 +484,8 @@ def check_explore_cache_perms(_self: Any, cache_key: str) -> None:
 
 def check_datasource_perms(
     _self: Any,
-    datasource_type: Optional[str] = None,
-    datasource_id: Optional[int] = None,
+    datasource_type: str | None = None,
+    datasource_id: int | None = None,
     **kwargs: Any,
 ) -> None:
     """
@@ -542,7 +543,7 @@ def check_datasource_perms(
 
 
 def _deserialize_results_payload(
-    payload: Union[bytes, str], query: Query, use_msgpack: Optional[bool] = False
+    payload: bytes | str, query: Query, use_msgpack: bool | None = False
 ) -> dict[str, Any]:
     logger.debug("Deserializing from msgpack: %r", use_msgpack)
     if use_msgpack:
@@ -581,8 +582,8 @@ def _deserialize_results_payload(
 
 def get_cta_schema_name(
     database: Database, user: ab_models.User, schema: str, sql: str
-) -> Optional[str]:
-    func: Optional[Callable[[Database, ab_models.User, str, str], str]] = app.config[
+) -> str | None:
+    func: Callable[[Database, ab_models.User, str, str], str] | None = app.config[
         "SQLLAB_CTAS_SCHEMA_NAME_FUNC"
     ]
     if not func:

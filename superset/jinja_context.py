@@ -20,10 +20,11 @@ from __future__ import annotations
 
 import logging
 import re
+from collections.abc import Callable
 from dataclasses import dataclass
 from datetime import datetime
 from functools import lru_cache, partial
-from typing import Any, Callable, cast, TYPE_CHECKING, TypedDict, Union
+from typing import Any, cast, TYPE_CHECKING, TypedDict
 
 import dateutil
 from flask import current_app, g, has_request_context, request
@@ -98,7 +99,7 @@ def context_addons() -> dict[str, Any]:
 class Filter(TypedDict):
     op: str  # pylint: disable=C0103
     col: str
-    val: Union[None, Any, list[Any]]
+    val: None | Any | list[Any]
 
 
 @dataclass
@@ -416,7 +417,7 @@ class ExtraCache:
         filters: list[Filter] = []
 
         for flt in form_data.get("adhoc_filters", []):
-            val: Union[Any, list[Any]] = flt.get("comparator")
+            val: Any | list[Any] = flt.get("comparator")
             op: str = flt["operator"].upper() if flt.get("operator") else None  # type: ignore
             if (
                 flt.get("expressionType") == "SIMPLE"
@@ -696,9 +697,9 @@ class BaseTemplateProcessor:
     # pylint: disable=too-many-arguments
     def __init__(
         self,
-        database: "Database",
-        query: "Query" | None = None,
-        table: "SqlaTable" | None = None,
+        database: Database,
+        query: Query | None = None,
+        table: SqlaTable | None = None,
         extra_cache_keys: list[Any] | None = None,
         removed_filters: list[str] | None = None,
         applied_filters: list[str] | None = None,
@@ -1020,9 +1021,9 @@ def get_template_processors() -> dict[str, Any]:
 
 
 def get_template_processor(
-    database: "Database",
-    table: "SqlaTable" | None = None,
-    query: "Query" | None = None,
+    database: Database,
+    table: SqlaTable | None = None,
+    query: Query | None = None,
     **kwargs: Any,
 ) -> BaseTemplateProcessor:
     if feature_flag_manager.is_feature_enabled("ENABLE_TEMPLATE_PROCESSING"):

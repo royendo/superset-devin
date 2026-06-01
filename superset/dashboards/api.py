@@ -17,9 +17,10 @@
 # pylint: disable=too-many-lines
 import functools
 import logging
+from collections.abc import Callable
 from datetime import datetime
 from io import BytesIO
-from typing import Any, Callable, cast
+from typing import Any, cast
 from zipfile import is_zipfile, ZipFile
 
 import rison

@@ -67,9 +67,7 @@ def upgrade():
     dashboards = session.query(Dashboard).all()
     for i, dashboard in enumerate(dashboards):
         print(
-            "adding parents for dashboard layout, id = {} ({}/{}) >>>>".format(
-                dashboard.id, i + 1, len(dashboards)
-            )
+            f"adding parents for dashboard layout, id = {dashboard.id} ({i + 1}/{len(dashboards)}) >>>>"  # noqa: E501
         )
         try:
             layout = json.loads(dashboard.position_json or "{}")
@@ -93,9 +91,7 @@ def downgrade():
     dashboards = session.query(Dashboard).all()
     for i, dashboard in enumerate(dashboards):
         print(
-            "remove parents from dashboard layout, id = {} ({}/{}) >>>>".format(
-                dashboard.id, i + 1, len(dashboards)
-            )
+            f"remove parents from dashboard layout, id = {dashboard.id} ({i + 1}/{len(dashboards)}) >>>>"  # noqa: E501
         )
         try:
             layout = json.loads(dashboard.position_json or "{}")
