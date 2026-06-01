@@ -161,21 +161,15 @@ def prune_log() -> None:
         logger.exception("An exception occurred while pruning report schedule logs")
 
 
-@celery_app.task(name="prune_query", bind=True)
-def prune_query(
-    self: Task, retention_period_days: int | None = None, **kwargs: Any
-) -> None:
+@celery_app.task(name="prune_query")
+def prune_query(retention_period_days: int | None = None, **kwargs: Any) -> None:
     stats_logger: BaseStatsLogger = current_app.config["STATS_LOGGER"]
     stats_logger.incr("prune_query")
 
-    # TODO: Deprecated: Remove support for passing retention period via options in 6.0
     if retention_period_days is None:
-        retention_period_days = prune_query.request.properties.get(
-            "retention_period_days"
-        )
-        logger.warning(
-            "Your `prune_query` beat schedule uses `options` to pass the retention "
-            "period, please use `kwargs` instead."
+        raise ValueError(
+            "`prune_query` requires `retention_period_days` in the beat schedule "
+            "`kwargs`, e.g.: {'kwargs': {'retention_period_days': 180}}"
         )
 
     try:
@@ -184,9 +178,8 @@ def prune_query(
         logger.exception("An error occurred while pruning queries: %s", ex)
 
 
-@celery_app.task(name="prune_logs", bind=True)
+@celery_app.task(name="prune_logs")
 def prune_logs(
-    self: Task,
     retention_period_days: int | None = None,
     max_rows_per_run: int | None = None,
     **kwargs: Any,
@@ -194,14 +187,10 @@ def prune_logs(
     stats_logger: BaseStatsLogger = current_app.config["STATS_LOGGER"]
     stats_logger.incr("prune_logs")
 
-    # TODO: Deprecated: Remove support for passing retention period via options in 6.0
     if retention_period_days is None:
-        retention_period_days = prune_logs.request.properties.get(
-            "retention_period_days"
-        )
-        logger.warning(
-            "Your `prune_logs` beat schedule uses `options` to pass the retention "
-            "period, please use `kwargs` instead."
+        raise ValueError(
+            "`prune_logs` requires `retention_period_days` in the beat schedule "
+            "`kwargs`, e.g.: {'kwargs': {'retention_period_days': 180}}"
         )
 
     try:
@@ -210,9 +199,8 @@ def prune_logs(
         logger.exception("An error occurred while pruning logs: %s", ex)
 
 
-@celery_app.task(name="prune_tasks", bind=True)
+@celery_app.task(name="prune_tasks")
 def prune_tasks(
-    self: Task,
     retention_period_days: int | None = None,
     max_rows_per_run: int | None = None,
     **kwargs: Any,
@@ -220,14 +208,10 @@ def prune_tasks(
     stats_logger: BaseStatsLogger = current_app.config["STATS_LOGGER"]
     stats_logger.incr("prune_tasks")
 
-    # TODO: Deprecated: Remove support for passing retention period via options in 6.0
     if retention_period_days is None:
-        retention_period_days = prune_tasks.request.properties.get(
-            "retention_period_days"
-        )
-        logger.warning(
-            "Your `prune_tasks` beat schedule uses `options` to pass the "
-            "retention period, please use `kwargs` instead."
+        raise ValueError(
+            "`prune_tasks` requires `retention_period_days` in the beat schedule "
+            "`kwargs`, e.g.: {'kwargs': {'retention_period_days': 90}}"
         )
 
     try:
