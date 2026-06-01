@@ -45,7 +45,7 @@ import {
 } from '@superset-ui/core/components';
 import { debounce } from 'lodash';
 import { FixedSizeList as List } from 'react-window';
-import { InputRef } from 'antd';
+import type { InputRef } from '@superset-ui/core/components';
 import { MenuItemTooltip } from '../DisabledMenuItemTooltip';
 import { VirtualizedMenuItem } from '../MenuItemWithTruncation';
 import { Dataset } from '../types';

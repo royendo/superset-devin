@@ -23,7 +23,8 @@
  * E.g. import { Select } from '@superset-ui/core/components', probably in the future from '@superset-ui/components'
  */
 export * from './Input';
-export { AntdThemeProvider } from './AntdThemeProvider';
+export { AntdThemeProvider, antdTheme } from './AntdThemeProvider';
+export { Spin, type SpinProps } from './Spin';
 export {
   ConfirmStatusChange,
   type ConfirmStatusChangeProps,
