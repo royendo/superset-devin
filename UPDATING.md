@@ -24,6 +24,12 @@ assists people when migrating to a new version.
 
 ## Next
 
+### Default metastore cache codec changed from Pickle to JSON
+
+`SupersetMetastoreCache` defaults to `JsonKeyValueCodec` instead of `PickleKeyValueCodec`. This eliminates insecure deserialization (CWE-502) from the default configuration. `PickleKeyValueCodec` is deprecated and will emit a `DeprecationWarning` when instantiated.
+
+If you explicitly set `"CODEC": PickleKeyValueCodec()` in your cache config, it will continue to work but you should migrate to `JsonKeyValueCodec`. Existing pickle-encoded cache entries will result in cache misses after the switch; they will be replaced with JSON-encoded entries on the next write.
+
 ### Granular Export Controls
 
 A new feature flag `GRANULAR_EXPORT_CONTROLS` introduces three fine-grained permissions that replace the legacy `can_csv` permission:

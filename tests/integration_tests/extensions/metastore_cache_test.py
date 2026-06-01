@@ -32,17 +32,16 @@ from superset.key_value.exceptions import (
 from superset.key_value.types import (
     JsonKeyValueCodec,
     KeyValueCodec,
-    PickleKeyValueCodec,
 )
 
 NAMESPACE = UUID("ee173d1b-ccf3-40aa-941c-985c15224496")
 
 FIRST_KEY = "foo"
 FIRST_KEY_INITIAL_VALUE = {"foo": "bar"}
-FIRST_KEY_UPDATED_VALUE = "foo"
+FIRST_KEY_UPDATED_VALUE = {"foo": "updated"}
 
 SECOND_KEY = "baz"
-SECOND_VALUE = "qwerty"
+SECOND_VALUE = {"baz": "qwerty"}
 
 
 @pytest.fixture
@@ -50,7 +49,7 @@ def cache() -> SupersetMetastoreCache:
     return SupersetMetastoreCache(
         namespace=NAMESPACE,
         default_timeout=600,
-        codec=PickleKeyValueCodec(),
+        codec=JsonKeyValueCodec(),
     )
 
 
@@ -119,9 +118,6 @@ def test_expiry(app_context: AppContext, cache: SupersetMetastoreCache) -> None:
         ({"foo": "bar"}, JsonKeyValueCodec(), {"foo": "bar"}),
         (("foo", "bar"), JsonKeyValueCodec(), ["foo", "bar"]),
         (complex(1, 1), JsonKeyValueCodec(), KeyValueCreateFailedError()),
-        ({"foo": "bar"}, PickleKeyValueCodec(), {"foo": "bar"}),
-        (("foo", "bar"), PickleKeyValueCodec(), ("foo", "bar")),
-        (complex(1, 1), PickleKeyValueCodec(), complex(1, 1)),
     ],
 )
 def test_codec(
