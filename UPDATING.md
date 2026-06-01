@@ -24,6 +24,10 @@ assists people when migrating to a new version.
 
 ## Next
 
+### Hard-coded MD5 replaced with SHA-256
+
+Call sites that previously hard-coded `hashlib.md5` for non-cryptographic hashing (e.g., chart fingerprinting in `chart_utils.py`) now use `hashlib.sha256`. The `HASH_ALGORITHM` config default was already `sha256`; this change aligns the remaining hard-coded call sites with that default. The `# noqa: S324` suppression on the MD5 dispatch entry in `hashing.py` has been removed in favour of `usedforsecurity=False`. Existing cache keys generated via the configured algorithm are unaffected.
+
 ### Granular Export Controls
 
 A new feature flag `GRANULAR_EXPORT_CONTROLS` introduces three fine-grained permissions that replace the legacy `can_csv` permission:
