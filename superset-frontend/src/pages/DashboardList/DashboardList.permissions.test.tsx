@@ -35,14 +35,11 @@ import {
 const DashboardList = DashboardListComponent as unknown as React.FC<
   Record<string, any>
 >;
-
 jest.setTimeout(30000);
-
 jest.mock('@superset-ui/core', () => ({
   ...jest.requireActual('@superset-ui/core'),
   isFeatureEnabled: jest.fn(),
 }));
-
 jest.mock('src/utils/export', () => ({
   __esModule: true,
   default: jest.fn(),
@@ -59,7 +56,6 @@ const PERMISSIONS = {
   EXPORT_ONLY: [['can_export', 'Dashboard']],
   WRITE_ONLY: [['can_write', 'Dashboard']],
 };
-
 const createMockUser = (overrides = {}) => ({
   userId: 1,
   firstName: 'Test',
@@ -72,7 +68,6 @@ const createMockUser = (overrides = {}) => ({
   },
   ...overrides,
 });
-
 const createMockStore = (initialState: any = {}) =>
   configureStore({
     reducer: {
@@ -87,15 +82,18 @@ const createMockStore = (initialState: any = {}) =>
         immutableCheck: false,
       }),
   });
-
 const createStoreStateWithPermissions = (
   permissions = PERMISSIONS.ADMIN,
   userId: number | undefined = 1,
 ) => ({
   user: userId
     ? {
-        ...createMockUser({ userId }),
-        roles: { TestRole: permissions },
+        ...createMockUser({
+          userId,
+        }),
+        roles: {
+          TestRole: permissions,
+        },
       }
     : {},
   common: {
@@ -107,7 +105,6 @@ const createStoreStateWithPermissions = (
     dashboardList: mockDashboards,
   },
 });
-
 const renderDashboardListWithPermissions = (
   props = {},
   storeState = {},
@@ -118,9 +115,7 @@ const renderDashboardListWithPermissions = (
     user,
     ...storeState,
   };
-
   const store = createMockStore(storeStateWithUser);
-
   return render(
     <Provider store={store}>
       <MemoryRouter>
@@ -131,11 +126,13 @@ const renderDashboardListWithPermissions = (
     </Provider>,
   );
 };
-
 const renderWithPermissions = async (
   permissions = PERMISSIONS.ADMIN,
   userId: number | undefined = 1,
-  featureFlags: { tagging?: boolean; cardView?: boolean } = {},
+  featureFlags: {
+    tagging?: boolean;
+    cardView?: boolean;
+  } = {},
 ) => {
   (
     isFeatureEnabled as jest.MockedFunction<typeof isFeatureEnabled>
@@ -150,191 +147,244 @@ const renderWithPermissions = async (
   setupMocks({
     [API_ENDPOINTS.DASHBOARDS_INFO]: permissions.map(perm => perm[0]),
   });
-
   const storeState = createStoreStateWithPermissions(permissions, userId);
-
   const userProps = userId
     ? {
         user: {
-          ...createMockUser({ userId }),
-          roles: { TestRole: permissions },
+          ...createMockUser({
+            userId,
+          }),
+          roles: {
+            TestRole: permissions,
+          },
         },
       }
-    : { user: { userId: undefined } };
-
+    : {
+        user: {
+          userId: undefined,
+        },
+      };
   const result = renderDashboardListWithPermissions(userProps, storeState);
   await waitFor(() => {
     expect(screen.getByTestId('dashboard-list-view')).toBeInTheDocument();
   });
   return result;
 };
+test('DashboardList - Permission-based UI Tests > shows all UI elements for admin users with full permissions', async () => {
+  fetchMock.clearHistory().removeRoutes();
+  (
+    isFeatureEnabled as jest.MockedFunction<typeof isFeatureEnabled>
+  ).mockReset();
+  await renderWithPermissions(PERMISSIONS.ADMIN);
+  await screen.findByTestId('dashboard-list-view');
 
-// eslint-disable-next-line no-restricted-globals -- TODO: Migrate from describe blocks
-describe('DashboardList - Permission-based UI Tests', () => {
-  beforeEach(() => {
-    fetchMock.clearHistory().removeRoutes();
-    (
-      isFeatureEnabled as jest.MockedFunction<typeof isFeatureEnabled>
-    ).mockReset();
-  });
+  // Verify admin controls are visible
+  // Verify admin controls are visible
+  expect(
+    screen.getByRole('button', {
+      name: /dashboard/i,
+    }),
+  ).toBeInTheDocument();
+  expect(screen.getByTestId('import-button')).toBeInTheDocument();
+  expect(screen.getByTestId('bulk-select')).toBeInTheDocument();
 
-  test('shows all UI elements for admin users with full permissions', async () => {
-    await renderWithPermissions(PERMISSIONS.ADMIN);
+  // Verify Actions column is visible
+  // Verify Actions column is visible
+  expect(screen.getByTitle('Actions')).toBeInTheDocument();
 
-    await screen.findByTestId('dashboard-list-view');
+  // Verify favorite stars are rendered
+  // Verify favorite stars are rendered
+  const favoriteStars = screen.getAllByTestId('fave-unfave-icon');
+  expect(favoriteStars).toHaveLength(mockDashboards.length);
+});
+test('DashboardList - Permission-based UI Tests > renders basic UI for anonymous users without permissions', async () => {
+  fetchMock.clearHistory().removeRoutes();
+  (
+    isFeatureEnabled as jest.MockedFunction<typeof isFeatureEnabled>
+  ).mockReset();
+  await renderWithPermissions(PERMISSIONS.READ_ONLY, undefined);
+  await screen.findByTestId('dashboard-list-view');
 
-    // Verify admin controls are visible
+  // Verify basic structure renders
+  // Verify basic structure renders
+  expect(screen.getByTestId('dashboard-list-view')).toBeInTheDocument();
+  expect(screen.getByText('Dashboards')).toBeInTheDocument();
+
+  // Verify view toggles are available (not permission-gated)
+  // Verify view toggles are available (not permission-gated)
+  expect(
+    screen.getByRole('img', {
+      name: 'appstore',
+    }),
+  ).toBeInTheDocument();
+  expect(
+    screen.getByRole('img', {
+      name: 'unordered-list',
+    }),
+  ).toBeInTheDocument();
+
+  // Verify permission-gated elements are hidden
+  // Verify permission-gated elements are hidden
+  expect(
+    screen.queryByRole('button', {
+      name: /dashboard/i,
+    }),
+  ).not.toBeInTheDocument();
+  expect(screen.queryByTestId('import-button')).not.toBeInTheDocument();
+});
+test('DashboardList - Permission-based UI Tests > shows Actions column for users with admin permissions', async () => {
+  fetchMock.clearHistory().removeRoutes();
+  (
+    isFeatureEnabled as jest.MockedFunction<typeof isFeatureEnabled>
+  ).mockReset();
+  await renderWithPermissions(PERMISSIONS.ADMIN);
+  await screen.findByTestId('dashboard-list-view');
+  expect(screen.getByTitle('Actions')).toBeInTheDocument();
+  await waitFor(() => {
     expect(
-      screen.getByRole('button', { name: /dashboard/i }),
+      screen.getByText(mockDashboards[0].dashboard_title),
     ).toBeInTheDocument();
-    expect(screen.getByTestId('import-button')).toBeInTheDocument();
-    expect(screen.getByTestId('bulk-select')).toBeInTheDocument();
-
-    // Verify Actions column is visible
-    expect(screen.getByTitle('Actions')).toBeInTheDocument();
-
-    // Verify favorite stars are rendered
-    const favoriteStars = screen.getAllByTestId('fave-unfave-icon');
-    expect(favoriteStars).toHaveLength(mockDashboards.length);
   });
-
-  test('renders basic UI for anonymous users without permissions', async () => {
-    await renderWithPermissions(PERMISSIONS.READ_ONLY, undefined);
-    await screen.findByTestId('dashboard-list-view');
-
-    // Verify basic structure renders
-    expect(screen.getByTestId('dashboard-list-view')).toBeInTheDocument();
-    expect(screen.getByText('Dashboards')).toBeInTheDocument();
-
-    // Verify view toggles are available (not permission-gated)
-    expect(screen.getByRole('img', { name: 'appstore' })).toBeInTheDocument();
-    expect(
-      screen.getByRole('img', { name: 'unordered-list' }),
-    ).toBeInTheDocument();
-
-    // Verify permission-gated elements are hidden
-    expect(
-      screen.queryByRole('button', { name: /dashboard/i }),
-    ).not.toBeInTheDocument();
-    expect(screen.queryByTestId('import-button')).not.toBeInTheDocument();
+});
+test('DashboardList - Permission-based UI Tests > hides Actions column for users with read-only permissions', async () => {
+  fetchMock.clearHistory().removeRoutes();
+  (
+    isFeatureEnabled as jest.MockedFunction<typeof isFeatureEnabled>
+  ).mockReset();
+  await renderWithPermissions(PERMISSIONS.READ_ONLY);
+  await screen.findByTestId('dashboard-list-view');
+  expect(screen.queryByTitle('Actions')).not.toBeInTheDocument();
+  expect(screen.queryAllByLabelText('more')).toHaveLength(0);
+});
+test('DashboardList - Permission-based UI Tests > shows Actions column for users with export-only permissions', async () => {
+  fetchMock.clearHistory().removeRoutes();
+  (
+    isFeatureEnabled as jest.MockedFunction<typeof isFeatureEnabled>
+  ).mockReset();
+  // DashboardList shows Actions column when canExport is true
+  await renderWithPermissions(PERMISSIONS.EXPORT_ONLY);
+  await screen.findByTestId('dashboard-list-view');
+  expect(screen.getByTitle('Actions')).toBeInTheDocument();
+});
+test('DashboardList - Permission-based UI Tests > shows Actions column for users with write-only permissions', async () => {
+  fetchMock.clearHistory().removeRoutes();
+  (
+    isFeatureEnabled as jest.MockedFunction<typeof isFeatureEnabled>
+  ).mockReset();
+  await renderWithPermissions(PERMISSIONS.WRITE_ONLY);
+  await screen.findByTestId('dashboard-list-view');
+  expect(screen.getByTitle('Actions')).toBeInTheDocument();
+});
+test('DashboardList - Permission-based UI Tests > shows Tags column when TAGGING_SYSTEM feature flag is enabled', async () => {
+  fetchMock.clearHistory().removeRoutes();
+  (
+    isFeatureEnabled as jest.MockedFunction<typeof isFeatureEnabled>
+  ).mockReset();
+  await renderWithPermissions(PERMISSIONS.ADMIN, 1, {
+    tagging: true,
   });
-
-  test('shows Actions column for users with admin permissions', async () => {
-    await renderWithPermissions(PERMISSIONS.ADMIN);
-    await screen.findByTestId('dashboard-list-view');
-
-    expect(screen.getByTitle('Actions')).toBeInTheDocument();
-
-    await waitFor(() => {
-      expect(
-        screen.getByText(mockDashboards[0].dashboard_title),
-      ).toBeInTheDocument();
-    });
+  await screen.findByTestId('dashboard-list-view');
+  expect(screen.getByTitle('Tags')).toBeInTheDocument();
+});
+test('DashboardList - Permission-based UI Tests > hides Tags column when TAGGING_SYSTEM feature flag is disabled', async () => {
+  fetchMock.clearHistory().removeRoutes();
+  (
+    isFeatureEnabled as jest.MockedFunction<typeof isFeatureEnabled>
+  ).mockReset();
+  await renderWithPermissions(PERMISSIONS.ADMIN, 1, {
+    tagging: false,
   });
-
-  test('hides Actions column for users with read-only permissions', async () => {
-    await renderWithPermissions(PERMISSIONS.READ_ONLY);
-    await screen.findByTestId('dashboard-list-view');
-
-    expect(screen.queryByTitle('Actions')).not.toBeInTheDocument();
-    expect(screen.queryAllByLabelText('more')).toHaveLength(0);
-  });
-
-  test('shows Actions column for users with export-only permissions', async () => {
-    // DashboardList shows Actions column when canExport is true
-    await renderWithPermissions(PERMISSIONS.EXPORT_ONLY);
-    await screen.findByTestId('dashboard-list-view');
-
-    expect(screen.getByTitle('Actions')).toBeInTheDocument();
-  });
-
-  test('shows Actions column for users with write-only permissions', async () => {
-    await renderWithPermissions(PERMISSIONS.WRITE_ONLY);
-    await screen.findByTestId('dashboard-list-view');
-
-    expect(screen.getByTitle('Actions')).toBeInTheDocument();
-  });
-
-  test('shows Tags column when TAGGING_SYSTEM feature flag is enabled', async () => {
-    await renderWithPermissions(PERMISSIONS.ADMIN, 1, { tagging: true });
-    await screen.findByTestId('dashboard-list-view');
-
-    expect(screen.getByTitle('Tags')).toBeInTheDocument();
-  });
-
-  test('hides Tags column when TAGGING_SYSTEM feature flag is disabled', async () => {
-    await renderWithPermissions(PERMISSIONS.ADMIN, 1, { tagging: false });
-    await screen.findByTestId('dashboard-list-view');
-
-    expect(screen.queryByText('Tags')).not.toBeInTheDocument();
-  });
-
-  test('shows bulk select button for users with admin permissions', async () => {
-    await renderWithPermissions(PERMISSIONS.ADMIN);
-    await screen.findByTestId('dashboard-list-view');
-
-    expect(screen.getByTestId('bulk-select')).toBeInTheDocument();
-  });
-
-  test('shows bulk select button for users with export-only permissions', async () => {
-    await renderWithPermissions(PERMISSIONS.EXPORT_ONLY);
-    await screen.findByTestId('dashboard-list-view');
-
-    expect(screen.getByTestId('bulk-select')).toBeInTheDocument();
-  });
-
-  test('shows bulk select button for users with write-only permissions', async () => {
-    await renderWithPermissions(PERMISSIONS.WRITE_ONLY);
-    await screen.findByTestId('dashboard-list-view');
-
-    expect(screen.getByTestId('bulk-select')).toBeInTheDocument();
-  });
-
-  test('hides bulk select button for users with read-only permissions', async () => {
-    await renderWithPermissions(PERMISSIONS.READ_ONLY);
-    await screen.findByTestId('dashboard-list-view');
-
-    expect(screen.queryByTestId('bulk-select')).not.toBeInTheDocument();
-  });
-
-  test('shows Create and Import buttons for users with write permissions', async () => {
-    await renderWithPermissions(PERMISSIONS.WRITE_ONLY);
-    await screen.findByTestId('dashboard-list-view');
-
-    expect(
-      screen.getByRole('button', { name: /dashboard/i }),
-    ).toBeInTheDocument();
-    expect(screen.getByTestId('import-button')).toBeInTheDocument();
-  });
-
-  test('hides Create and Import buttons for users with read-only permissions', async () => {
-    await renderWithPermissions(PERMISSIONS.READ_ONLY);
-    await screen.findByTestId('dashboard-list-view');
-
-    expect(
-      screen.queryByRole('button', { name: /dashboard/i }),
-    ).not.toBeInTheDocument();
-    expect(screen.queryByTestId('import-button')).not.toBeInTheDocument();
-  });
-
-  test('hides Create and Import buttons for users with export-only permissions', async () => {
-    await renderWithPermissions(PERMISSIONS.EXPORT_ONLY);
-    await screen.findByTestId('dashboard-list-view');
-
-    expect(
-      screen.queryByRole('button', { name: /dashboard/i }),
-    ).not.toBeInTheDocument();
-    expect(screen.queryByTestId('import-button')).not.toBeInTheDocument();
-  });
-
-  test('renders favorite stars even for anonymous user', async () => {
-    // Current behavior: Component renders favorites regardless of userId
-    // (matches ChartList behavior — antd hidden column + Cell guard
-    // do not prevent rendering in JSDOM)
-    await renderWithPermissions(PERMISSIONS.READ_ONLY, undefined);
-    await screen.findByTestId('dashboard-list-view');
-
-    const favoriteStars = screen.getAllByTestId('fave-unfave-icon');
-    expect(favoriteStars).toHaveLength(mockDashboards.length);
-  });
+  await screen.findByTestId('dashboard-list-view');
+  expect(screen.queryByText('Tags')).not.toBeInTheDocument();
+});
+test('DashboardList - Permission-based UI Tests > shows bulk select button for users with admin permissions', async () => {
+  fetchMock.clearHistory().removeRoutes();
+  (
+    isFeatureEnabled as jest.MockedFunction<typeof isFeatureEnabled>
+  ).mockReset();
+  await renderWithPermissions(PERMISSIONS.ADMIN);
+  await screen.findByTestId('dashboard-list-view');
+  expect(screen.getByTestId('bulk-select')).toBeInTheDocument();
+});
+test('DashboardList - Permission-based UI Tests > shows bulk select button for users with export-only permissions', async () => {
+  fetchMock.clearHistory().removeRoutes();
+  (
+    isFeatureEnabled as jest.MockedFunction<typeof isFeatureEnabled>
+  ).mockReset();
+  await renderWithPermissions(PERMISSIONS.EXPORT_ONLY);
+  await screen.findByTestId('dashboard-list-view');
+  expect(screen.getByTestId('bulk-select')).toBeInTheDocument();
+});
+test('DashboardList - Permission-based UI Tests > shows bulk select button for users with write-only permissions', async () => {
+  fetchMock.clearHistory().removeRoutes();
+  (
+    isFeatureEnabled as jest.MockedFunction<typeof isFeatureEnabled>
+  ).mockReset();
+  await renderWithPermissions(PERMISSIONS.WRITE_ONLY);
+  await screen.findByTestId('dashboard-list-view');
+  expect(screen.getByTestId('bulk-select')).toBeInTheDocument();
+});
+test('DashboardList - Permission-based UI Tests > hides bulk select button for users with read-only permissions', async () => {
+  fetchMock.clearHistory().removeRoutes();
+  (
+    isFeatureEnabled as jest.MockedFunction<typeof isFeatureEnabled>
+  ).mockReset();
+  await renderWithPermissions(PERMISSIONS.READ_ONLY);
+  await screen.findByTestId('dashboard-list-view');
+  expect(screen.queryByTestId('bulk-select')).not.toBeInTheDocument();
+});
+test('DashboardList - Permission-based UI Tests > shows Create and Import buttons for users with write permissions', async () => {
+  fetchMock.clearHistory().removeRoutes();
+  (
+    isFeatureEnabled as jest.MockedFunction<typeof isFeatureEnabled>
+  ).mockReset();
+  await renderWithPermissions(PERMISSIONS.WRITE_ONLY);
+  await screen.findByTestId('dashboard-list-view');
+  expect(
+    screen.getByRole('button', {
+      name: /dashboard/i,
+    }),
+  ).toBeInTheDocument();
+  expect(screen.getByTestId('import-button')).toBeInTheDocument();
+});
+test('DashboardList - Permission-based UI Tests > hides Create and Import buttons for users with read-only permissions', async () => {
+  fetchMock.clearHistory().removeRoutes();
+  (
+    isFeatureEnabled as jest.MockedFunction<typeof isFeatureEnabled>
+  ).mockReset();
+  await renderWithPermissions(PERMISSIONS.READ_ONLY);
+  await screen.findByTestId('dashboard-list-view');
+  expect(
+    screen.queryByRole('button', {
+      name: /dashboard/i,
+    }),
+  ).not.toBeInTheDocument();
+  expect(screen.queryByTestId('import-button')).not.toBeInTheDocument();
+});
+test('DashboardList - Permission-based UI Tests > hides Create and Import buttons for users with export-only permissions', async () => {
+  fetchMock.clearHistory().removeRoutes();
+  (
+    isFeatureEnabled as jest.MockedFunction<typeof isFeatureEnabled>
+  ).mockReset();
+  await renderWithPermissions(PERMISSIONS.EXPORT_ONLY);
+  await screen.findByTestId('dashboard-list-view');
+  expect(
+    screen.queryByRole('button', {
+      name: /dashboard/i,
+    }),
+  ).not.toBeInTheDocument();
+  expect(screen.queryByTestId('import-button')).not.toBeInTheDocument();
+});
+test('DashboardList - Permission-based UI Tests > renders favorite stars even for anonymous user', async () => {
+  fetchMock.clearHistory().removeRoutes();
+  (
+    isFeatureEnabled as jest.MockedFunction<typeof isFeatureEnabled>
+  ).mockReset();
+  // Current behavior: Component renders favorites regardless of userId
+  // (matches ChartList behavior — antd hidden column + Cell guard
+  // do not prevent rendering in JSDOM)
+  await renderWithPermissions(PERMISSIONS.READ_ONLY, undefined);
+  await screen.findByTestId('dashboard-list-view');
+  const favoriteStars = screen.getAllByTestId('fave-unfave-icon');
+  expect(favoriteStars).toHaveLength(mockDashboards.length);
 });

@@ -37,8 +37,9 @@ import {
   PluginFilterSelectQueryFormData,
 } from './types';
 
-jest.useFakeTimers({ advanceTimers: true });
-
+jest.useFakeTimers({
+  advanceTimers: true,
+});
 const selectMultipleProps = {
   formData: {
     sortAscending: true,
@@ -61,21 +62,39 @@ const selectMultipleProps = {
     timeRangeEndpoints: ['inclusive', 'exclusive'],
     urlParams: {},
     vizType: 'filter_select',
-    inputRef: { current: null },
+    inputRef: {
+      current: null,
+    },
     nativeFilterId: 'test-filter',
   },
   height: 20,
   width: 220,
   hooks: {},
   ownState: {},
-  filterState: { value: ['boy'] },
+  filterState: {
+    value: ['boy'],
+  },
   queriesData: [
     {
       rowcount: 2,
       colnames: ['gender'],
       coltypes: [1],
-      data: [{ gender: 'boy' }, { gender: 'girl' }, { gender: null }],
-      applied_filters: [{ column: 'gender' }],
+      data: [
+        {
+          gender: 'boy',
+        },
+        {
+          gender: 'girl',
+        },
+        {
+          gender: null,
+        },
+      ],
+      applied_filters: [
+        {
+          column: 'gender',
+        },
+      ],
       rejected_filters: [],
     },
   ],
@@ -83,23 +102,23 @@ const selectMultipleProps = {
   isRefreshing: false,
   appSection: AppSection.Dashboard,
 };
-
 type SelectTestOverrides = {
   formData?: Partial<PluginFilterSelectQueryFormData>;
   filterState?: Partial<FilterState>;
   setDataMask?: jest.Mock;
 };
-
 const buildSelectFilterProps = (overrides: SelectTestOverrides = {}) => {
   const chartProps = new ChartProps({
     ...selectMultipleProps,
-    formData: { ...selectMultipleProps.formData, ...overrides.formData },
+    formData: {
+      ...selectMultipleProps.formData,
+      ...overrides.formData,
+    },
     ...(overrides.filterState !== undefined && {
       filterState: overrides.filterState,
     }),
     theme: supersetTheme,
   }) as PluginFilterSelectChartProps;
-
   return {
     ...transformProps(chartProps),
     appSection: AppSection.Dashboard,
@@ -108,615 +127,679 @@ const buildSelectFilterProps = (overrides: SelectTestOverrides = {}) => {
     showOverflow: false,
   } as PluginFilterSelectProps;
 };
-
-// eslint-disable-next-line no-restricted-globals -- TODO: Migrate from describe blocks
-describe('SelectFilterPlugin', () => {
-  const setDataMask = jest.fn();
-  const getWrapper = (props = {}) =>
-    render(
+const setDataMask = jest.fn();
+const getWrapper = (props = {}) =>
+  render(
+    // @ts-expect-error
+    <SelectFilterPlugin
       // @ts-expect-error
-      <SelectFilterPlugin
-        // @ts-expect-error
-        {...transformProps({
-          ...selectMultipleProps,
-          formData: { ...selectMultipleProps.formData, ...props },
-        })}
-        setDataMask={setDataMask}
-        showOverflow={false}
-      />,
-      {
-        useRedux: true,
-        initialState: {
-          nativeFilters: {
-            filters: {
-              'test-filter': {
-                name: 'Test Filter',
-              },
+      {...transformProps({
+        ...selectMultipleProps,
+        formData: {
+          ...selectMultipleProps.formData,
+          ...props,
+        },
+      })}
+      setDataMask={setDataMask}
+      showOverflow={false}
+    />,
+    {
+      useRedux: true,
+      initialState: {
+        nativeFilters: {
+          filters: {
+            'test-filter': {
+              name: 'Test Filter',
             },
           },
-          dataMask: {
-            'test-filter': {
-              extraFormData: {
-                filters: [
-                  {
-                    col: 'gender',
-                    op: 'IN',
-                    val: ['boy'],
-                  },
-                ],
-              },
-              filterState: {
-                value: ['boy'],
-                label: 'boy',
-                excludeFilterValues: true,
-              },
+        },
+        dataMask: {
+          'test-filter': {
+            extraFormData: {
+              filters: [
+                {
+                  col: 'gender',
+                  op: 'IN',
+                  val: ['boy'],
+                },
+              ],
+            },
+            filterState: {
+              value: ['boy'],
+              label: 'boy',
+              excludeFilterValues: true,
             },
           },
         },
       },
-    );
-
-  beforeEach(() => {
-    jest.clearAllMocks();
+    },
+  );
+test('SelectFilterPlugin > Add multiple values with first render', async () => {
+  jest.clearAllMocks();
+  getWrapper();
+  expect(setDataMask).toHaveBeenCalledWith({
+    extraFormData: {
+      filters: [
+        {
+          col: 'gender',
+          op: 'IN',
+          val: ['boy'],
+        },
+      ],
+    },
+    filterState: {
+      label: 'boy',
+      value: ['boy'],
+      excludeFilterValues: true,
+    },
+  });
+  const filterSelect = screen.getAllByRole('combobox')[0];
+  userEvent.click(filterSelect);
+  userEvent.click(screen.getByTitle('girl'));
+  expect(
+    await screen.findByRole('option', {
+      name: /girl/i,
+    }),
+  ).toBeInTheDocument();
+  expect(setDataMask).toHaveBeenCalledWith({
+    extraFormData: {
+      filters: [
+        {
+          col: 'gender',
+          op: 'IN',
+          val: ['boy', 'girl'],
+        },
+      ],
+    },
+    filterState: {
+      label: 'boy, girl',
+      value: ['boy', 'girl'],
+      excludeFilterValues: true,
+    },
+  });
+});
+test('SelectFilterPlugin > Remove multiple values when required', () => {
+  jest.clearAllMocks();
+  getWrapper();
+  userEvent.click(
+    screen.getByRole('img', {
+      name: /close-circle/i,
+      hidden: true,
+    }),
+  );
+  expect(setDataMask).toHaveBeenCalledWith({
+    extraFormData: {
+      adhoc_filters: [
+        {
+          clause: 'WHERE',
+          expressionType: 'SQL',
+          sqlExpression: '1 = 0',
+        },
+      ],
+    },
+    filterState: {
+      label: undefined,
+      value: null,
+      excludeFilterValues: true,
+    },
+  });
+});
+test('SelectFilterPlugin > Remove multiple values when not required', () => {
+  jest.clearAllMocks();
+  getWrapper({
+    enableEmptyFilter: false,
+  });
+  userEvent.click(
+    screen.getByRole('img', {
+      name: /close-circle/i,
+      hidden: true,
+    }),
+  );
+  expect(setDataMask).toHaveBeenCalledWith({
+    extraFormData: {},
+    filterState: {
+      label: undefined,
+      value: null,
+      excludeFilterValues: true,
+    },
+  });
+});
+test('SelectFilterPlugin > Select single values with inverse', async () => {
+  jest.clearAllMocks();
+  getWrapper({
+    multiSelect: false,
+    inverseSelection: true,
   });
 
-  test('Add multiple values with first render', async () => {
-    getWrapper();
-    expect(setDataMask).toHaveBeenCalledWith({
+  // Get the main filter select (second combobox)
+  // Get the main filter select (second combobox)
+  const filterSelect = screen.getAllByRole('combobox')[1];
+  userEvent.click(filterSelect);
+  expect(await screen.findByTitle('girl')).toBeInTheDocument();
+  userEvent.click(screen.getByTitle('girl'));
+  expect(setDataMask).toHaveBeenCalledWith({
+    extraFormData: {
+      filters: [
+        {
+          col: 'gender',
+          op: 'NOT IN',
+          val: ['girl'],
+        },
+      ],
+    },
+    filterState: {
+      label: 'girl (excluded)',
+      value: ['girl'],
+      excludeFilterValues: true,
+    },
+  });
+});
+test('SelectFilterPlugin > Select single null (empty) value', async () => {
+  jest.clearAllMocks();
+  getWrapper();
+  const filterSelect = screen.getAllByRole('combobox')[0];
+  userEvent.click(filterSelect);
+  expect(await screen.findByRole('combobox')).toBeInTheDocument();
+  userEvent.click(screen.getByTitle(NULL_STRING));
+  expect(setDataMask).toHaveBeenLastCalledWith({
+    extraFormData: {
+      filters: [
+        {
+          col: 'gender',
+          op: 'IN',
+          val: ['boy', null],
+        },
+      ],
+    },
+    filterState: {
+      label: `boy, ${NULL_STRING}`,
+      value: ['boy', null],
+      excludeFilterValues: true,
+    },
+  });
+});
+test('SelectFilterPlugin > receives the correct filter when search all options', async () => {
+  jest.clearAllMocks();
+  getWrapper({
+    searchAllOptions: true,
+    multiSelect: false,
+  });
+  const filterSelect = screen.getAllByRole('combobox')[0];
+  userEvent.click(filterSelect);
+  expect(await screen.findByRole('combobox')).toBeInTheDocument();
+  userEvent.click(screen.getByTitle('girl'));
+  expect(setDataMask).toHaveBeenLastCalledWith(
+    expect.objectContaining({
       extraFormData: {
         filters: [
           {
             col: 'gender',
             op: 'IN',
-            val: ['boy'],
-          },
-        ],
-      },
-      filterState: {
-        label: 'boy',
-        value: ['boy'],
-        excludeFilterValues: true,
-      },
-    });
-
-    const filterSelect = screen.getAllByRole('combobox')[0];
-    userEvent.click(filterSelect);
-    userEvent.click(screen.getByTitle('girl'));
-    expect(
-      await screen.findByRole('option', { name: /girl/i }),
-    ).toBeInTheDocument();
-    expect(setDataMask).toHaveBeenCalledWith({
-      extraFormData: {
-        filters: [
-          {
-            col: 'gender',
-            op: 'IN',
-            val: ['boy', 'girl'],
-          },
-        ],
-      },
-      filterState: {
-        label: 'boy, girl',
-        value: ['boy', 'girl'],
-        excludeFilterValues: true,
-      },
-    });
-  });
-
-  test('Remove multiple values when required', () => {
-    getWrapper();
-    userEvent.click(
-      screen.getByRole('img', {
-        name: /close-circle/i,
-        hidden: true,
-      }),
-    );
-    expect(setDataMask).toHaveBeenCalledWith({
-      extraFormData: {
-        adhoc_filters: [
-          {
-            clause: 'WHERE',
-            expressionType: 'SQL',
-            sqlExpression: '1 = 0',
-          },
-        ],
-      },
-      filterState: {
-        label: undefined,
-        value: null,
-        excludeFilterValues: true,
-      },
-    });
-  });
-
-  test('Remove multiple values when not required', () => {
-    getWrapper({ enableEmptyFilter: false });
-    userEvent.click(
-      screen.getByRole('img', {
-        name: /close-circle/i,
-        hidden: true,
-      }),
-    );
-    expect(setDataMask).toHaveBeenCalledWith({
-      extraFormData: {},
-      filterState: {
-        label: undefined,
-        value: null,
-        excludeFilterValues: true,
-      },
-    });
-  });
-
-  test('Select single values with inverse', async () => {
-    getWrapper({ multiSelect: false, inverseSelection: true });
-
-    // Get the main filter select (second combobox)
-    const filterSelect = screen.getAllByRole('combobox')[1];
-    userEvent.click(filterSelect);
-
-    expect(await screen.findByTitle('girl')).toBeInTheDocument();
-    userEvent.click(screen.getByTitle('girl'));
-    expect(setDataMask).toHaveBeenCalledWith({
-      extraFormData: {
-        filters: [
-          {
-            col: 'gender',
-            op: 'NOT IN',
             val: ['girl'],
           },
         ],
       },
-      filterState: {
-        label: 'girl (excluded)',
-        value: ['girl'],
-        excludeFilterValues: true,
-      },
-    });
+    }),
+  );
+});
+test('SelectFilterPlugin > number of fired queries when searching', async () => {
+  jest.clearAllMocks();
+  getWrapper({
+    searchAllOptions: true,
   });
+  const filterSelect = screen.getAllByRole('combobox')[0];
+  userEvent.click(filterSelect);
+  expect(await screen.findByRole('combobox')).toBeInTheDocument();
+  await userEvent.type(screen.getByRole('combobox'), 'a');
+  userEvent.tab();
+  expect(setDataMask).toHaveBeenCalledTimes(2);
+});
+test('SelectFilterPlugin > Select big int value', async () => {
+  jest.clearAllMocks();
+  const bigValue = 1100924931345932234n;
+  render(
+    // @ts-expect-error
+    <SelectFilterPlugin
+      // @ts-expect-error
+      {...transformProps({
+        ...selectMultipleProps,
+        formData: {
+          ...selectMultipleProps.formData,
+          groupby: 'bval',
+        },
+      })}
+      coltypeMap={{
+        bval: 1,
+      }}
+      data={[
+        {
+          bval: bigValue,
+        },
+      ]}
+      setDataMask={jest.fn()}
+      showOverflow={false}
+    />,
+    {
+      useRedux: true,
+      initialState: {
+        nativeFilters: {
+          filters: {
+            'test-filter': {
+              name: 'Test Filter',
+            },
+          },
+        },
+        dataMask: {
+          'test-filter': {
+            extraFormData: {},
+            filterState: {
+              value: [],
+              label: '',
+              excludeFilterValues: true,
+            },
+          },
+        },
+      },
+    },
+  );
+  const filterSelect = screen.getAllByRole('combobox')[0];
+  userEvent.click(filterSelect);
+  expect(await screen.findByRole('combobox')).toBeInTheDocument();
+  await userEvent.type(screen.getByRole('combobox'), '1');
+  expect(
+    await screen.findByRole('option', {
+      name: String(bigValue),
+    }),
+  ).toBeInTheDocument();
+});
+test('SelectFilterPlugin > Is/Is Not select is visible when inverseSelection is true', () => {
+  jest.clearAllMocks();
+  getWrapper({
+    inverseSelection: true,
+  });
+  expect(screen.getByText('is not')).toBeInTheDocument();
+});
+test('SelectFilterPlugin > Is/Is Not select is not visible when inverseSelection is false', () => {
+  jest.clearAllMocks();
+  getWrapper({
+    inverseSelection: false,
+  });
+  expect(screen.queryByText('is not')).not.toBeInTheDocument();
+});
+test('SelectFilterPlugin > Is/Is Not select toggles correctly', async () => {
+  jest.clearAllMocks();
+  getWrapper({
+    inverseSelection: true,
+  });
+  const isNotSelect = screen.getByText('is not');
+  expect(isNotSelect).toBeInTheDocument();
 
-  test('Select single null (empty) value', async () => {
-    getWrapper();
-    const filterSelect = screen.getAllByRole('combobox')[0];
-    userEvent.click(filterSelect);
-    expect(await screen.findByRole('combobox')).toBeInTheDocument();
-    userEvent.click(screen.getByTitle(NULL_STRING));
-    expect(setDataMask).toHaveBeenLastCalledWith({
-      extraFormData: {
-        filters: [
+  // Click to open dropdown
+  // Click to open dropdown
+  userEvent.click(isNotSelect);
+
+  // Click "is" option
+  // Click "is" option
+  userEvent.click(screen.getByText('is'));
+
+  // Should update excludeFilterValues to false
+  // Should update excludeFilterValues to false
+  expect(setDataMask).toHaveBeenCalledWith(
+    expect.objectContaining({
+      filterState: expect.objectContaining({
+        excludeFilterValues: false,
+      }),
+    }),
+  );
+});
+test('SelectFilterPlugin > Should not allow for new values when creatable is false', () => {
+  jest.clearAllMocks();
+  getWrapper({
+    creatable: false,
+  });
+  userEvent.type(screen.getByRole('combobox'), 'new value');
+  expect(screen.queryByTitle('new value')).not.toBeInTheDocument();
+});
+test('SelectFilterPlugin > Should allow for new values when creatable is true', async () => {
+  jest.clearAllMocks();
+  getWrapper({
+    creatable: true,
+  });
+  userEvent.type(screen.getByRole('combobox'), 'new value');
+  expect(await screen.findByTitle('new value')).toBeInTheDocument();
+});
+test('SelectFilterPlugin > preserves backend order when sortMetric is specified', () => {
+  jest.clearAllMocks();
+  const testData = [
+    {
+      gender: 'zebra',
+    },
+    {
+      gender: 'alpha',
+    },
+    {
+      gender: 'beta',
+    },
+  ];
+  const testProps = {
+    ...selectMultipleProps,
+    formData: {
+      ...selectMultipleProps.formData,
+      sortMetric: 'count',
+      sortAscending: true,
+    },
+    queriesData: [
+      {
+        rowcount: 3,
+        colnames: ['gender'],
+        coltypes: [1],
+        data: testData,
+        applied_filters: [
           {
-            col: 'gender',
-            op: 'IN',
-            val: ['boy', null],
+            column: 'gender',
           },
         ],
+        rejected_filters: [],
       },
-      filterState: {
-        label: `boy, ${NULL_STRING}`,
-        value: ['boy', null],
-        excludeFilterValues: true,
-      },
-    });
-  });
-
-  test('receives the correct filter when search all options', async () => {
-    getWrapper({ searchAllOptions: true, multiSelect: false });
-    const filterSelect = screen.getAllByRole('combobox')[0];
-    userEvent.click(filterSelect);
-    expect(await screen.findByRole('combobox')).toBeInTheDocument();
-    userEvent.click(screen.getByTitle('girl'));
-    expect(setDataMask).toHaveBeenLastCalledWith(
-      expect.objectContaining({
-        extraFormData: {
-          filters: [
-            {
-              col: 'gender',
-              op: 'IN',
-              val: ['girl'],
-            },
-          ],
-        },
-      }),
-    );
-  });
-
-  test('number of fired queries when searching', async () => {
-    getWrapper({ searchAllOptions: true });
-    const filterSelect = screen.getAllByRole('combobox')[0];
-    userEvent.click(filterSelect);
-    expect(await screen.findByRole('combobox')).toBeInTheDocument();
-    await userEvent.type(screen.getByRole('combobox'), 'a');
-    userEvent.tab();
-    expect(setDataMask).toHaveBeenCalledTimes(2);
-  });
-
-  test('Select big int value', async () => {
-    const bigValue = 1100924931345932234n;
-    render(
+    ],
+    filterState: {
+      value: [],
+      label: '',
+      excludeFilterValues: true,
+    },
+  };
+  render(
+    // @ts-expect-error
+    <SelectFilterPlugin
       // @ts-expect-error
-      <SelectFilterPlugin
-        // @ts-expect-error
-        {...transformProps({
-          ...selectMultipleProps,
-          formData: { ...selectMultipleProps.formData, groupby: 'bval' },
-        })}
-        coltypeMap={{ bval: 1 }}
-        data={[{ bval: bigValue }]}
-        setDataMask={jest.fn()}
-        showOverflow={false}
-      />,
-      {
-        useRedux: true,
-        initialState: {
-          nativeFilters: {
-            filters: {
-              'test-filter': {
-                name: 'Test Filter',
-              },
-            },
-          },
-          dataMask: {
+      {...transformProps(testProps)}
+      setDataMask={jest.fn()}
+      showOverflow={false}
+    />,
+    {
+      useRedux: true,
+      initialState: {
+        nativeFilters: {
+          filters: {
             'test-filter': {
-              extraFormData: {},
-              filterState: {
-                value: [],
-                label: '',
-                excludeFilterValues: true,
-              },
+              name: 'Test Filter',
+            },
+          },
+        },
+        dataMask: {
+          'test-filter': {
+            extraFormData: {},
+            filterState: {
+              value: [],
+              label: '',
+              excludeFilterValues: true,
             },
           },
         },
       },
-    );
-    const filterSelect = screen.getAllByRole('combobox')[0];
-    userEvent.click(filterSelect);
-    expect(await screen.findByRole('combobox')).toBeInTheDocument();
-    await userEvent.type(screen.getByRole('combobox'), '1');
-    expect(
-      await screen.findByRole('option', { name: String(bigValue) }),
-    ).toBeInTheDocument();
-  });
+    },
+  );
+  const filterSelect = screen.getAllByRole('combobox')[0];
+  userEvent.click(filterSelect);
 
-  test('Is/Is Not select is visible when inverseSelection is true', () => {
-    getWrapper({ inverseSelection: true });
-    expect(screen.getByText('is not')).toBeInTheDocument();
-  });
-
-  test('Is/Is Not select is not visible when inverseSelection is false', () => {
-    getWrapper({ inverseSelection: false });
-    expect(screen.queryByText('is not')).not.toBeInTheDocument();
-  });
-
-  test('Is/Is Not select toggles correctly', async () => {
-    getWrapper({ inverseSelection: true });
-
-    const isNotSelect = screen.getByText('is not');
-    expect(isNotSelect).toBeInTheDocument();
-
-    // Click to open dropdown
-    userEvent.click(isNotSelect);
-
-    // Click "is" option
-    userEvent.click(screen.getByText('is'));
-
-    // Should update excludeFilterValues to false
-    expect(setDataMask).toHaveBeenCalledWith(
-      expect.objectContaining({
-        filterState: expect.objectContaining({
-          excludeFilterValues: false,
-        }),
-      }),
-    );
-  });
-
-  test('Should not allow for new values when creatable is false', () => {
-    getWrapper({ creatable: false });
-    userEvent.type(screen.getByRole('combobox'), 'new value');
-    expect(screen.queryByTitle('new value')).not.toBeInTheDocument();
-  });
-
-  test('Should allow for new values when creatable is true', async () => {
-    getWrapper({ creatable: true });
-    userEvent.type(screen.getByRole('combobox'), 'new value');
-    expect(await screen.findByTitle('new value')).toBeInTheDocument();
-  });
-
-  test('preserves backend order when sortMetric is specified', () => {
-    const testData = [
-      { gender: 'zebra' },
-      { gender: 'alpha' },
-      { gender: 'beta' },
-    ];
-
-    const testProps = {
-      ...selectMultipleProps,
-      formData: {
-        ...selectMultipleProps.formData,
-        sortMetric: 'count',
-        sortAscending: true,
-      },
-      queriesData: [
-        {
-          rowcount: 3,
-          colnames: ['gender'],
-          coltypes: [1],
-          data: testData,
-          applied_filters: [{ column: 'gender' }],
-          rejected_filters: [],
-        },
-      ],
-      filterState: {
-        value: [],
-        label: '',
-        excludeFilterValues: true,
-      },
-    };
-
-    render(
-      // @ts-expect-error
-      <SelectFilterPlugin
-        // @ts-expect-error
-        {...transformProps(testProps)}
-        setDataMask={jest.fn()}
-        showOverflow={false}
-      />,
-      {
-        useRedux: true,
-        initialState: {
-          nativeFilters: {
-            filters: {
-              'test-filter': {
-                name: 'Test Filter',
-              },
-            },
-          },
-          dataMask: {
-            'test-filter': {
-              extraFormData: {},
-              filterState: {
-                value: [],
-                label: '',
-                excludeFilterValues: true,
-              },
-            },
-          },
-        },
-      },
-    );
-
-    const filterSelect = screen.getAllByRole('combobox')[0];
-    userEvent.click(filterSelect);
-
-    // When sortMetric is specified, options should appear in the original data order
-    // (zebra, alpha, beta) not alphabetically sorted
-    const options = screen.getAllByRole('option');
-    expect(options[0]).toHaveTextContent('zebra');
-    expect(options[1]).toHaveTextContent('alpha');
-    expect(options[2]).toHaveTextContent('beta');
-  });
-
-  test('applies alphabetical sorting when sortMetric is not specified', () => {
-    const testData = [
-      { gender: 'zebra' },
-      { gender: 'alpha' },
-      { gender: 'beta' },
-    ];
-
-    const testProps = {
-      ...selectMultipleProps,
-      formData: {
-        ...selectMultipleProps.formData,
-        sortMetric: undefined,
-        sortAscending: true,
-      },
-      queriesData: [
-        {
-          rowcount: 3,
-          colnames: ['gender'],
-          coltypes: [1],
-          data: testData,
-          applied_filters: [{ column: 'gender' }],
-          rejected_filters: [],
-        },
-      ],
-      filterState: {
-        value: [],
-        label: '',
-        excludeFilterValues: true,
-      },
-    };
-
-    render(
-      // @ts-expect-error
-      <SelectFilterPlugin
-        // @ts-expect-error
-        {...transformProps(testProps)}
-        setDataMask={jest.fn()}
-        showOverflow={false}
-      />,
-      {
-        useRedux: true,
-        initialState: {
-          nativeFilters: {
-            filters: {
-              'test-filter': {
-                name: 'Test Filter',
-              },
-            },
-          },
-          dataMask: {
-            'test-filter': {
-              extraFormData: {},
-              filterState: {
-                value: [],
-                label: '',
-                excludeFilterValues: true,
-              },
-            },
-          },
-        },
-      },
-    );
-
-    const filterSelect = screen.getAllByRole('combobox')[0];
-    userEvent.click(filterSelect);
-
-    // When sortMetric is not specified, options should be sorted alphabetically
-    // (alpha, beta, zebra)
-    const options = screen.getAllByRole('option');
-    expect(options[0]).toHaveTextContent('alpha');
-    expect(options[1]).toHaveTextContent('beta');
-    expect(options[2]).toHaveTextContent('zebra');
-  });
-
-  test('applies descending alphabetical sorting when sortAscending is false and no sortMetric', () => {
-    const testData = [
-      { gender: 'zebra' },
-      { gender: 'alpha' },
-      { gender: 'beta' },
-    ];
-
-    const testProps = {
-      ...selectMultipleProps,
-      formData: {
-        ...selectMultipleProps.formData,
-        sortMetric: undefined,
-        sortAscending: false,
-      },
-      queriesData: [
-        {
-          rowcount: 3,
-          colnames: ['gender'],
-          coltypes: [1],
-          data: testData,
-          applied_filters: [{ column: 'gender' }],
-          rejected_filters: [],
-        },
-      ],
-      filterState: {
-        value: [],
-        label: '',
-        excludeFilterValues: true,
-      },
-    };
-
-    render(
-      // @ts-expect-error
-      <SelectFilterPlugin
-        // @ts-expect-error
-        {...transformProps(testProps)}
-        setDataMask={jest.fn()}
-        showOverflow={false}
-      />,
-      {
-        useRedux: true,
-        initialState: {
-          nativeFilters: {
-            filters: {
-              'test-filter': {
-                name: 'Test Filter',
-              },
-            },
-          },
-          dataMask: {
-            'test-filter': {
-              extraFormData: {},
-              filterState: {
-                value: [],
-                label: '',
-                excludeFilterValues: true,
-              },
-            },
-          },
-        },
-      },
-    );
-
-    const filterSelect = screen.getAllByRole('combobox')[0];
-    userEvent.click(filterSelect);
-
-    // When sortAscending is false and no sortMetric, options should be sorted
-    // in descending alphabetical order (zebra, beta, alpha)
-    const options = screen.getAllByRole('option');
-    expect(options[0]).toHaveTextContent('zebra');
-    expect(options[1]).toHaveTextContent('beta');
-    expect(options[2]).toHaveTextContent('alpha');
-  });
-
-  test('preserves backend order even when sortAscending is false and sortMetric is specified', () => {
-    const testData = [
-      { gender: 'zebra' },
-      { gender: 'alpha' },
-      { gender: 'beta' },
-    ];
-
-    const testProps = {
-      ...selectMultipleProps,
-      formData: {
-        ...selectMultipleProps.formData,
-        sortMetric: 'count',
-        sortAscending: false,
-      },
-      queriesData: [
-        {
-          rowcount: 3,
-          colnames: ['gender'],
-          coltypes: [1],
-          data: testData,
-          applied_filters: [{ column: 'gender' }],
-          rejected_filters: [],
-        },
-      ],
-      filterState: {
-        value: [],
-        label: '',
-        excludeFilterValues: true,
-      },
-    };
-
-    render(
-      // @ts-expect-error
-      <SelectFilterPlugin
-        // @ts-expect-error
-        {...transformProps(testProps)}
-        setDataMask={jest.fn()}
-        showOverflow={false}
-      />,
-      {
-        useRedux: true,
-        initialState: {
-          nativeFilters: {
-            filters: {
-              'test-filter': {
-                name: 'Test Filter',
-              },
-            },
-          },
-          dataMask: {
-            'test-filter': {
-              extraFormData: {},
-              filterState: {
-                value: [],
-                label: '',
-                excludeFilterValues: true,
-              },
-            },
-          },
-        },
-      },
-    );
-
-    const filterSelect = screen.getAllByRole('combobox')[0];
-    userEvent.click(filterSelect);
-
-    // When sortMetric is specified, original order should be preserved regardless
-    // of sortAscending value (zebra, alpha, beta)
-    const options = screen.getAllByRole('option');
-    expect(options[0]).toHaveTextContent('zebra');
-    expect(options[1]).toHaveTextContent('alpha');
-    expect(options[2]).toHaveTextContent('beta');
-  });
+  // When sortMetric is specified, options should appear in the original data order
+  // (zebra, alpha, beta) not alphabetically sorted
+  // When sortMetric is specified, options should appear in the original data order
+  // (zebra, alpha, beta) not alphabetically sorted
+  const options = screen.getAllByRole('option');
+  expect(options[0]).toHaveTextContent('zebra');
+  expect(options[1]).toHaveTextContent('alpha');
+  expect(options[2]).toHaveTextContent('beta');
 });
+test('SelectFilterPlugin > applies alphabetical sorting when sortMetric is not specified', () => {
+  jest.clearAllMocks();
+  const testData = [
+    {
+      gender: 'zebra',
+    },
+    {
+      gender: 'alpha',
+    },
+    {
+      gender: 'beta',
+    },
+  ];
+  const testProps = {
+    ...selectMultipleProps,
+    formData: {
+      ...selectMultipleProps.formData,
+      sortMetric: undefined,
+      sortAscending: true,
+    },
+    queriesData: [
+      {
+        rowcount: 3,
+        colnames: ['gender'],
+        coltypes: [1],
+        data: testData,
+        applied_filters: [
+          {
+            column: 'gender',
+          },
+        ],
+        rejected_filters: [],
+      },
+    ],
+    filterState: {
+      value: [],
+      label: '',
+      excludeFilterValues: true,
+    },
+  };
+  render(
+    // @ts-expect-error
+    <SelectFilterPlugin
+      // @ts-expect-error
+      {...transformProps(testProps)}
+      setDataMask={jest.fn()}
+      showOverflow={false}
+    />,
+    {
+      useRedux: true,
+      initialState: {
+        nativeFilters: {
+          filters: {
+            'test-filter': {
+              name: 'Test Filter',
+            },
+          },
+        },
+        dataMask: {
+          'test-filter': {
+            extraFormData: {},
+            filterState: {
+              value: [],
+              label: '',
+              excludeFilterValues: true,
+            },
+          },
+        },
+      },
+    },
+  );
+  const filterSelect = screen.getAllByRole('combobox')[0];
+  userEvent.click(filterSelect);
 
+  // When sortMetric is not specified, options should be sorted alphabetically
+  // (alpha, beta, zebra)
+  // When sortMetric is not specified, options should be sorted alphabetically
+  // (alpha, beta, zebra)
+  const options = screen.getAllByRole('option');
+  expect(options[0]).toHaveTextContent('alpha');
+  expect(options[1]).toHaveTextContent('beta');
+  expect(options[2]).toHaveTextContent('zebra');
+});
+test('SelectFilterPlugin > applies descending alphabetical sorting when sortAscending is false and no sortMetric', () => {
+  jest.clearAllMocks();
+  const testData = [
+    {
+      gender: 'zebra',
+    },
+    {
+      gender: 'alpha',
+    },
+    {
+      gender: 'beta',
+    },
+  ];
+  const testProps = {
+    ...selectMultipleProps,
+    formData: {
+      ...selectMultipleProps.formData,
+      sortMetric: undefined,
+      sortAscending: false,
+    },
+    queriesData: [
+      {
+        rowcount: 3,
+        colnames: ['gender'],
+        coltypes: [1],
+        data: testData,
+        applied_filters: [
+          {
+            column: 'gender',
+          },
+        ],
+        rejected_filters: [],
+      },
+    ],
+    filterState: {
+      value: [],
+      label: '',
+      excludeFilterValues: true,
+    },
+  };
+  render(
+    // @ts-expect-error
+    <SelectFilterPlugin
+      // @ts-expect-error
+      {...transformProps(testProps)}
+      setDataMask={jest.fn()}
+      showOverflow={false}
+    />,
+    {
+      useRedux: true,
+      initialState: {
+        nativeFilters: {
+          filters: {
+            'test-filter': {
+              name: 'Test Filter',
+            },
+          },
+        },
+        dataMask: {
+          'test-filter': {
+            extraFormData: {},
+            filterState: {
+              value: [],
+              label: '',
+              excludeFilterValues: true,
+            },
+          },
+        },
+      },
+    },
+  );
+  const filterSelect = screen.getAllByRole('combobox')[0];
+  userEvent.click(filterSelect);
+
+  // When sortAscending is false and no sortMetric, options should be sorted
+  // in descending alphabetical order (zebra, beta, alpha)
+  // When sortAscending is false and no sortMetric, options should be sorted
+  // in descending alphabetical order (zebra, beta, alpha)
+  const options = screen.getAllByRole('option');
+  expect(options[0]).toHaveTextContent('zebra');
+  expect(options[1]).toHaveTextContent('beta');
+  expect(options[2]).toHaveTextContent('alpha');
+});
+test('SelectFilterPlugin > preserves backend order even when sortAscending is false and sortMetric is specified', () => {
+  jest.clearAllMocks();
+  const testData = [
+    {
+      gender: 'zebra',
+    },
+    {
+      gender: 'alpha',
+    },
+    {
+      gender: 'beta',
+    },
+  ];
+  const testProps = {
+    ...selectMultipleProps,
+    formData: {
+      ...selectMultipleProps.formData,
+      sortMetric: 'count',
+      sortAscending: false,
+    },
+    queriesData: [
+      {
+        rowcount: 3,
+        colnames: ['gender'],
+        coltypes: [1],
+        data: testData,
+        applied_filters: [
+          {
+            column: 'gender',
+          },
+        ],
+        rejected_filters: [],
+      },
+    ],
+    filterState: {
+      value: [],
+      label: '',
+      excludeFilterValues: true,
+    },
+  };
+  render(
+    // @ts-expect-error
+    <SelectFilterPlugin
+      // @ts-expect-error
+      {...transformProps(testProps)}
+      setDataMask={jest.fn()}
+      showOverflow={false}
+    />,
+    {
+      useRedux: true,
+      initialState: {
+        nativeFilters: {
+          filters: {
+            'test-filter': {
+              name: 'Test Filter',
+            },
+          },
+        },
+        dataMask: {
+          'test-filter': {
+            extraFormData: {},
+            filterState: {
+              value: [],
+              label: '',
+              excludeFilterValues: true,
+            },
+          },
+        },
+      },
+    },
+  );
+  const filterSelect = screen.getAllByRole('combobox')[0];
+  userEvent.click(filterSelect);
+
+  // When sortMetric is specified, original order should be preserved regardless
+  // of sortAscending value (zebra, alpha, beta)
+  // When sortMetric is specified, original order should be preserved regardless
+  // of sortAscending value (zebra, alpha, beta)
+  const options = screen.getAllByRole('option');
+  expect(options[0]).toHaveTextContent('zebra');
+  expect(options[1]).toHaveTextContent('alpha');
+  expect(options[2]).toHaveTextContent('beta');
+});
 test('Select boolean FALSE value in single-select mode', async () => {
   jest.useRealTimers();
   const setDataMaskMock = jest.fn();
@@ -731,13 +814,25 @@ test('Select boolean FALSE value in single-select mode', async () => {
       {
         ...selectMultipleProps.queriesData[0],
         colnames: ['is_active'],
-        data: [{ is_active: true }, { is_active: false }],
-        applied_filters: [{ column: 'is_active' }],
+        data: [
+          {
+            is_active: true,
+          },
+          {
+            is_active: false,
+          },
+        ],
+        applied_filters: [
+          {
+            column: 'is_active',
+          },
+        ],
       },
     ],
-    filterState: { value: undefined },
+    filterState: {
+      value: undefined,
+    },
   };
-
   render(
     // @ts-expect-error
     <SelectFilterPlugin
@@ -767,13 +862,12 @@ test('Select boolean FALSE value in single-select mode', async () => {
       },
     },
   );
-
   const filterSelect = screen.getByRole('combobox');
   userEvent.click(filterSelect);
-
-  const falseOption = await screen.findByRole('option', { name: /false/i });
+  const falseOption = await screen.findByRole('option', {
+    name: /false/i,
+  });
   userEvent.click(falseOption);
-
   await waitFor(() => {
     expect(setDataMaskMock).toHaveBeenCalledWith(
       expect.objectContaining({
@@ -793,7 +887,6 @@ test('Select boolean FALSE value in single-select mode', async () => {
     );
   });
 });
-
 test('Select boolean TRUE value in single-select mode', async () => {
   jest.useRealTimers();
   const setDataMaskMock = jest.fn();
@@ -808,13 +901,25 @@ test('Select boolean TRUE value in single-select mode', async () => {
       {
         ...selectMultipleProps.queriesData[0],
         colnames: ['is_active'],
-        data: [{ is_active: true }, { is_active: false }],
-        applied_filters: [{ column: 'is_active' }],
+        data: [
+          {
+            is_active: true,
+          },
+          {
+            is_active: false,
+          },
+        ],
+        applied_filters: [
+          {
+            column: 'is_active',
+          },
+        ],
       },
     ],
-    filterState: { value: undefined },
+    filterState: {
+      value: undefined,
+    },
   };
-
   render(
     // @ts-expect-error
     <SelectFilterPlugin
@@ -844,13 +949,12 @@ test('Select boolean TRUE value in single-select mode', async () => {
       },
     },
   );
-
   const filterSelect = screen.getByRole('combobox');
   userEvent.click(filterSelect);
-
-  const trueOption = await screen.findByRole('option', { name: /true/i });
+  const trueOption = await screen.findByRole('option', {
+    name: /true/i,
+  });
   userEvent.click(trueOption);
-
   await waitFor(() => {
     expect(setDataMaskMock).toHaveBeenCalledWith(
       expect.objectContaining({
@@ -870,7 +974,6 @@ test('Select boolean TRUE value in single-select mode', async () => {
     );
   });
 });
-
 test('Select both boolean values in multi-select mode', async () => {
   jest.useRealTimers();
   const setDataMaskMock = jest.fn();
@@ -885,13 +988,25 @@ test('Select both boolean values in multi-select mode', async () => {
       {
         ...selectMultipleProps.queriesData[0],
         colnames: ['is_active'],
-        data: [{ is_active: true }, { is_active: false }],
-        applied_filters: [{ column: 'is_active' }],
+        data: [
+          {
+            is_active: true,
+          },
+          {
+            is_active: false,
+          },
+        ],
+        applied_filters: [
+          {
+            column: 'is_active',
+          },
+        ],
       },
     ],
-    filterState: { value: [true] },
+    filterState: {
+      value: [true],
+    },
   };
-
   render(
     // @ts-expect-error
     <SelectFilterPlugin
@@ -921,13 +1036,12 @@ test('Select both boolean values in multi-select mode', async () => {
       },
     },
   );
-
   const filterSelect = screen.getByRole('combobox');
   userEvent.click(filterSelect);
-
-  const falseOption = await screen.findByRole('option', { name: /false/i });
+  const falseOption = await screen.findByRole('option', {
+    name: /false/i,
+  });
   userEvent.click(falseOption);
-
   await waitFor(() => {
     expect(setDataMaskMock).toHaveBeenCalledWith(
       expect.objectContaining({
@@ -947,7 +1061,6 @@ test('Select both boolean values in multi-select mode', async () => {
     );
   });
 });
-
 test('Select boolean filter with null values', async () => {
   jest.useRealTimers();
   const setDataMaskMock = jest.fn();
@@ -962,13 +1075,28 @@ test('Select boolean filter with null values', async () => {
       {
         ...selectMultipleProps.queriesData[0],
         colnames: ['is_active'],
-        data: [{ is_active: true }, { is_active: false }, { is_active: null }],
-        applied_filters: [{ column: 'is_active' }],
+        data: [
+          {
+            is_active: true,
+          },
+          {
+            is_active: false,
+          },
+          {
+            is_active: null,
+          },
+        ],
+        applied_filters: [
+          {
+            column: 'is_active',
+          },
+        ],
       },
     ],
-    filterState: { value: [false] },
+    filterState: {
+      value: [false],
+    },
   };
-
   render(
     // @ts-expect-error
     <SelectFilterPlugin
@@ -998,13 +1126,12 @@ test('Select boolean filter with null values', async () => {
       },
     },
   );
-
   const filterSelect = screen.getByRole('combobox');
   userEvent.click(filterSelect);
-
-  const nullOption = await screen.findByRole('option', { name: NULL_STRING });
+  const nullOption = await screen.findByRole('option', {
+    name: NULL_STRING,
+  });
   userEvent.click(nullOption);
-
   await waitFor(() => {
     expect(setDataMaskMock).toHaveBeenCalledWith(
       expect.objectContaining({
@@ -1024,7 +1151,6 @@ test('Select boolean filter with null values', async () => {
     );
   });
 });
-
 test('Clear boolean FALSE value', async () => {
   jest.useRealTimers();
   const setDataMaskMock = jest.fn();
@@ -1040,13 +1166,25 @@ test('Clear boolean FALSE value', async () => {
       {
         ...selectMultipleProps.queriesData[0],
         colnames: ['is_active'],
-        data: [{ is_active: true }, { is_active: false }],
-        applied_filters: [{ column: 'is_active' }],
+        data: [
+          {
+            is_active: true,
+          },
+          {
+            is_active: false,
+          },
+        ],
+        applied_filters: [
+          {
+            column: 'is_active',
+          },
+        ],
       },
     ],
-    filterState: { value: [false] },
+    filterState: {
+      value: [false],
+    },
   };
-
   render(
     // @ts-expect-error
     <SelectFilterPlugin
@@ -1076,14 +1214,12 @@ test('Clear boolean FALSE value', async () => {
       },
     },
   );
-
   userEvent.click(
     screen.getByRole('img', {
       name: /close-circle/i,
       hidden: true,
     }),
   );
-
   await waitFor(() => {
     expect(setDataMaskMock).toHaveBeenCalledWith({
       extraFormData: {},
@@ -1095,7 +1231,6 @@ test('Clear boolean FALSE value', async () => {
     });
   });
 });
-
 test('Clear boolean TRUE value', async () => {
   jest.useRealTimers();
   const setDataMaskMock = jest.fn();
@@ -1111,13 +1246,25 @@ test('Clear boolean TRUE value', async () => {
       {
         ...selectMultipleProps.queriesData[0],
         colnames: ['is_active'],
-        data: [{ is_active: true }, { is_active: false }],
-        applied_filters: [{ column: 'is_active' }],
+        data: [
+          {
+            is_active: true,
+          },
+          {
+            is_active: false,
+          },
+        ],
+        applied_filters: [
+          {
+            column: 'is_active',
+          },
+        ],
       },
     ],
-    filterState: { value: [true] },
+    filterState: {
+      value: [true],
+    },
   };
-
   render(
     // @ts-expect-error
     <SelectFilterPlugin
@@ -1147,14 +1294,12 @@ test('Clear boolean TRUE value', async () => {
       },
     },
   );
-
   userEvent.click(
     screen.getByRole('img', {
       name: /close-circle/i,
       hidden: true,
     }),
   );
-
   await waitFor(() => {
     expect(setDataMaskMock).toHaveBeenCalledWith({
       extraFormData: {},
@@ -1166,7 +1311,6 @@ test('Clear boolean TRUE value', async () => {
     });
   });
 });
-
 test('preserves dependent filter value restored from URL when it exists in data', async () => {
   const setDataMaskMock = jest.fn();
   const testProps = {
@@ -1177,14 +1321,21 @@ test('preserves dependent filter value restored from URL when it exists in data'
       multiSelect: false,
       // Non-empty extraFormData indicates parent filter dependency
       extraFormData: {
-        filters: [{ col: 'region', op: 'IN', val: ['North America'] }],
+        filters: [
+          {
+            col: 'region',
+            op: 'IN',
+            val: ['North America'],
+          },
+        ],
       },
     },
     // 'girl' is NOT the first item but exists in data — simulates a
     // value restored from URL/permalink for a dependent filter
-    filterState: { value: ['girl'] },
+    filterState: {
+      value: ['girl'],
+    },
   };
-
   render(
     // @ts-expect-error
     <SelectFilterPlugin
@@ -1214,7 +1365,6 @@ test('preserves dependent filter value restored from URL when it exists in data'
       },
     },
   );
-
   await waitFor(() => {
     expect(setDataMaskMock).toHaveBeenLastCalledWith(
       expect.objectContaining({
@@ -1225,7 +1375,6 @@ test('preserves dependent filter value restored from URL when it exists in data'
     );
   });
 });
-
 test('resets dependent filter to first item when value does not exist in data', async () => {
   const setDataMaskMock = jest.fn();
   const testProps = {
@@ -1235,14 +1384,21 @@ test('resets dependent filter to first item when value does not exist in data', 
       defaultToFirstItem: true,
       multiSelect: false,
       extraFormData: {
-        filters: [{ col: 'region', op: 'IN', val: ['North America'] }],
+        filters: [
+          {
+            col: 'region',
+            op: 'IN',
+            val: ['North America'],
+          },
+        ],
       },
     },
     // 'unknown' does NOT exist in data — simulates a stale value after
     // parent filter changed to a different selection
-    filterState: { value: ['unknown'] },
+    filterState: {
+      value: ['unknown'],
+    },
   };
-
   render(
     // @ts-expect-error
     <SelectFilterPlugin
@@ -1272,7 +1428,6 @@ test('resets dependent filter to first item when value does not exist in data', 
       },
     },
   );
-
   await waitFor(() => {
     expect(setDataMaskMock).toHaveBeenLastCalledWith(
       expect.objectContaining({
@@ -1284,97 +1439,127 @@ test('resets dependent filter to first item when value does not exist in data', 
     );
   });
 });
-
 test('renders text input instead of dropdown when operatorType is ILIKE contains', () => {
-  jest.useFakeTimers({ advanceTimers: true });
+  jest.useFakeTimers({
+    advanceTimers: true,
+  });
   const setDataMaskMock = jest.fn();
   const props = buildSelectFilterProps({
-    formData: { operatorType: SelectFilterOperatorType.Contains },
-    filterState: { value: undefined },
+    formData: {
+      operatorType: SelectFilterOperatorType.Contains,
+    },
+    filterState: {
+      value: undefined,
+    },
     setDataMask: setDataMaskMock,
   });
-
   render(<SelectFilterPlugin {...props} />, {
     useRedux: true,
     initialState: {
       nativeFilters: {
-        filters: { 'test-filter': { name: 'Test Filter' } },
+        filters: {
+          'test-filter': {
+            name: 'Test Filter',
+          },
+        },
       },
       dataMask: {
         'test-filter': {
           extraFormData: {},
-          filterState: { value: undefined },
+          filterState: {
+            value: undefined,
+          },
         },
       },
     },
   });
-
   expect(screen.queryByRole('combobox')).not.toBeInTheDocument();
   expect(
     screen.getByPlaceholderText('Type to search (contains)...'),
   ).toBeInTheDocument();
 });
-
 test('renders text input with starts-with placeholder', () => {
-  jest.useFakeTimers({ advanceTimers: true });
+  jest.useFakeTimers({
+    advanceTimers: true,
+  });
   const setDataMaskMock = jest.fn();
   const props = buildSelectFilterProps({
-    formData: { operatorType: SelectFilterOperatorType.StartsWith },
-    filterState: { value: undefined },
+    formData: {
+      operatorType: SelectFilterOperatorType.StartsWith,
+    },
+    filterState: {
+      value: undefined,
+    },
     setDataMask: setDataMaskMock,
   });
-
   render(<SelectFilterPlugin {...props} />, {
     useRedux: true,
     initialState: {
       nativeFilters: {
-        filters: { 'test-filter': { name: 'Test Filter' } },
+        filters: {
+          'test-filter': {
+            name: 'Test Filter',
+          },
+        },
       },
       dataMask: {
         'test-filter': {
           extraFormData: {},
-          filterState: { value: undefined },
+          filterState: {
+            value: undefined,
+          },
         },
       },
     },
   });
-
   expect(
     screen.getByPlaceholderText('Type to search (starts with)...'),
   ).toBeInTheDocument();
 });
-
 test('typing in LIKE input calls setDataMask with ILIKE Contains payload', async () => {
-  jest.useFakeTimers({ advanceTimers: true });
+  jest.useFakeTimers({
+    advanceTimers: true,
+  });
   const setDataMaskMock = jest.fn();
   const props = buildSelectFilterProps({
-    formData: { operatorType: SelectFilterOperatorType.Contains },
-    filterState: { value: undefined },
+    formData: {
+      operatorType: SelectFilterOperatorType.Contains,
+    },
+    filterState: {
+      value: undefined,
+    },
     setDataMask: setDataMaskMock,
   });
-
   render(<SelectFilterPlugin {...props} />, {
     useRedux: true,
     initialState: {
       nativeFilters: {
-        filters: { 'test-filter': { name: 'Test Filter' } },
+        filters: {
+          'test-filter': {
+            name: 'Test Filter',
+          },
+        },
       },
       dataMask: {
         'test-filter': {
           extraFormData: {},
-          filterState: { value: undefined },
+          filterState: {
+            value: undefined,
+          },
         },
       },
     },
   });
-
   setDataMaskMock.mockClear();
   const input = screen.getByPlaceholderText('Type to search (contains)...');
-  fireEvent.change(input, { target: { value: 'Jen' } });
+  fireEvent.change(input, {
+    target: {
+      value: 'Jen',
+    },
+  });
   act(() => {
     jest.advanceTimersByTime(500);
   });
-
   expect(setDataMaskMock).toHaveBeenCalledWith(
     expect.objectContaining({
       extraFormData: {
@@ -1389,41 +1574,51 @@ test('typing in LIKE input calls setDataMask with ILIKE Contains payload', async
     }),
   );
 });
-
 test('typing in LIKE input with inverse selection calls setDataMask with NOT ILIKE payload', async () => {
-  jest.useFakeTimers({ advanceTimers: true });
+  jest.useFakeTimers({
+    advanceTimers: true,
+  });
   const setDataMaskMock = jest.fn();
   const props = buildSelectFilterProps({
     formData: {
       operatorType: SelectFilterOperatorType.Contains,
       inverseSelection: true,
     },
-    filterState: { value: undefined },
+    filterState: {
+      value: undefined,
+    },
     setDataMask: setDataMaskMock,
   });
-
   render(<SelectFilterPlugin {...props} />, {
     useRedux: true,
     initialState: {
       nativeFilters: {
-        filters: { 'test-filter': { name: 'Test Filter' } },
+        filters: {
+          'test-filter': {
+            name: 'Test Filter',
+          },
+        },
       },
       dataMask: {
         'test-filter': {
           extraFormData: {},
-          filterState: { value: undefined },
+          filterState: {
+            value: undefined,
+          },
         },
       },
     },
   });
-
   setDataMaskMock.mockClear();
   const input = screen.getByPlaceholderText('Type to search (contains)...');
-  fireEvent.change(input, { target: { value: 'Jen' } });
+  fireEvent.change(input, {
+    target: {
+      value: 'Jen',
+    },
+  });
   act(() => {
     jest.advanceTimersByTime(500);
   });
-
   expect(setDataMaskMock).toHaveBeenCalledWith(
     expect.objectContaining({
       extraFormData: {
@@ -1438,54 +1633,66 @@ test('typing in LIKE input with inverse selection calls setDataMask with NOT ILI
     }),
   );
 });
-
 test('clear-all resets LIKE input value and calls setDataMask with empty state', async () => {
-  jest.useFakeTimers({ advanceTimers: true });
+  jest.useFakeTimers({
+    advanceTimers: true,
+  });
   const setDataMaskMock = jest.fn();
   const likeProps = buildSelectFilterProps({
-    formData: { operatorType: SelectFilterOperatorType.Contains },
-    filterState: { value: ['Jen'] },
+    formData: {
+      operatorType: SelectFilterOperatorType.Contains,
+    },
+    filterState: {
+      value: ['Jen'],
+    },
     setDataMask: setDataMaskMock,
   });
-
   const reduxState = {
     useRedux: true,
     initialState: {
       nativeFilters: {
-        filters: { 'test-filter': { name: 'Test Filter' } },
+        filters: {
+          'test-filter': {
+            name: 'Test Filter',
+          },
+        },
       },
       dataMask: {
         'test-filter': {
           extraFormData: {
-            filters: [{ col: 'gender', op: 'ILIKE', val: '%Jen%' }],
+            filters: [
+              {
+                col: 'gender',
+                op: 'ILIKE',
+                val: '%Jen%',
+              },
+            ],
           },
-          filterState: { value: ['Jen'] },
+          filterState: {
+            value: ['Jen'],
+          },
         },
       },
     },
   };
-
   const { rerender } = render(
     <SelectFilterPlugin {...likeProps} />,
     reduxState,
   );
-
   const input = screen.getByPlaceholderText('Type to search (contains)...');
   expect(input).toHaveValue('Jen');
-
   setDataMaskMock.mockClear();
-
   rerender(
     <SelectFilterPlugin
       {...likeProps}
-      clearAllTrigger={{ 'test-filter': true }}
+      clearAllTrigger={{
+        'test-filter': true,
+      }}
     />,
   );
-
   await waitFor(() => {
     expect(input).toHaveValue('');
   });
-
   await waitFor(() => {
     expect(setDataMaskMock).toHaveBeenCalledWith(
       expect.objectContaining({
@@ -1495,68 +1702,76 @@ test('clear-all resets LIKE input value and calls setDataMask with empty state',
       }),
     );
   });
-
   const callsBeforeDebounceFlush = setDataMaskMock.mock.calls.length;
-
   act(() => {
     jest.advanceTimersByTime(500);
   });
-
   expect(setDataMaskMock).toHaveBeenCalledTimes(callsBeforeDebounceFlush);
 });
-
 test('pending LIKE debounce still applies after rerender recreates updateDataMask', async () => {
-  jest.useFakeTimers({ advanceTimers: true });
+  jest.useFakeTimers({
+    advanceTimers: true,
+  });
   const setDataMaskMock = jest.fn();
   const likeProps = buildSelectFilterProps({
-    formData: { operatorType: SelectFilterOperatorType.Contains },
-    filterState: { value: undefined },
+    formData: {
+      operatorType: SelectFilterOperatorType.Contains,
+    },
+    filterState: {
+      value: undefined,
+    },
     setDataMask: setDataMaskMock,
   });
-
   const reduxState = {
     useRedux: true,
     initialState: {
       nativeFilters: {
-        filters: { 'test-filter': { name: 'Test Filter' } },
+        filters: {
+          'test-filter': {
+            name: 'Test Filter',
+          },
+        },
       },
       dataMask: {
         'test-filter': {
           extraFormData: {},
-          filterState: { value: undefined },
+          filterState: {
+            value: undefined,
+          },
         },
       },
     },
   };
-
   const { rerender } = render(
     <SelectFilterPlugin {...likeProps} />,
     reduxState,
   );
-
   fireEvent.change(
     screen.getByPlaceholderText('Type to search (contains)...'),
     {
-      target: { value: 'Jen' },
+      target: {
+        value: 'Jen',
+      },
     },
   );
-
   setDataMaskMock.mockClear();
-
   rerender(
     <SelectFilterPlugin
       {...buildSelectFilterProps({
-        formData: { operatorType: SelectFilterOperatorType.Contains },
-        filterState: { value: undefined, label: 'external change' },
+        formData: {
+          operatorType: SelectFilterOperatorType.Contains,
+        },
+        filterState: {
+          value: undefined,
+          label: 'external change',
+        },
         setDataMask: setDataMaskMock,
       })}
     />,
   );
-
   act(() => {
     jest.advanceTimersByTime(500);
   });
-
   expect(setDataMaskMock).toHaveBeenCalledWith(
     expect.objectContaining({
       extraFormData: {
@@ -1571,80 +1786,102 @@ test('pending LIKE debounce still applies after rerender recreates updateDataMas
     }),
   );
 });
-
 test('pending LIKE debounce is canceled when operatorType switches back to Exact', async () => {
-  jest.useFakeTimers({ advanceTimers: true });
+  jest.useFakeTimers({
+    advanceTimers: true,
+  });
   const setDataMaskMock = jest.fn();
   const likeProps = buildSelectFilterProps({
-    formData: { operatorType: SelectFilterOperatorType.Contains },
-    filterState: { value: undefined },
+    formData: {
+      operatorType: SelectFilterOperatorType.Contains,
+    },
+    filterState: {
+      value: undefined,
+    },
     setDataMask: setDataMaskMock,
   });
-
   const reduxState = {
     useRedux: true,
     initialState: {
       nativeFilters: {
-        filters: { 'test-filter': { name: 'Test Filter' } },
+        filters: {
+          'test-filter': {
+            name: 'Test Filter',
+          },
+        },
       },
       dataMask: {
         'test-filter': {
           extraFormData: {},
-          filterState: { value: undefined },
+          filterState: {
+            value: undefined,
+          },
         },
       },
     },
   };
-
   const { rerender } = render(
     <SelectFilterPlugin {...likeProps} />,
     reduxState,
   );
-
   fireEvent.change(
     screen.getByPlaceholderText('Type to search (contains)...'),
     {
-      target: { value: 'Jen' },
+      target: {
+        value: 'Jen',
+      },
     },
   );
-
   setDataMaskMock.mockClear();
-
   rerender(
     <SelectFilterPlugin
       {...buildSelectFilterProps({
-        formData: { operatorType: SelectFilterOperatorType.Exact },
-        filterState: { value: undefined },
+        formData: {
+          operatorType: SelectFilterOperatorType.Exact,
+        },
+        filterState: {
+          value: undefined,
+        },
         setDataMask: setDataMaskMock,
       })}
     />,
   );
-
   act(() => {
     jest.advanceTimersByTime(500);
   });
-
   expect(setDataMaskMock).not.toHaveBeenCalled();
 });
-
 test('renders standard Select dropdown when operatorType is Exact', () => {
-  jest.useFakeTimers({ advanceTimers: true });
+  jest.useFakeTimers({
+    advanceTimers: true,
+  });
   const setDataMaskMock = jest.fn();
   const props = buildSelectFilterProps({
-    formData: { operatorType: SelectFilterOperatorType.Exact },
+    formData: {
+      operatorType: SelectFilterOperatorType.Exact,
+    },
     setDataMask: setDataMaskMock,
   });
-
   render(<SelectFilterPlugin {...props} />, {
     useRedux: true,
     initialState: {
       nativeFilters: {
-        filters: { 'test-filter': { name: 'Test Filter' } },
+        filters: {
+          'test-filter': {
+            name: 'Test Filter',
+          },
+        },
       },
       dataMask: {
         'test-filter': {
           extraFormData: {
-            filters: [{ col: 'gender', op: 'IN', val: ['boy'] }],
+            filters: [
+              {
+                col: 'gender',
+                op: 'IN',
+                val: ['boy'],
+              },
+            ],
           },
           filterState: {
             value: ['boy'],
@@ -1655,6 +1892,5 @@ test('renders standard Select dropdown when operatorType is Exact', () => {
       },
     },
   });
-
   expect(screen.getAllByRole('combobox').length).toBeGreaterThan(0);
 });

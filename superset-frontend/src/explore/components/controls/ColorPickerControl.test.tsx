@@ -24,71 +24,70 @@ import {
 import ColorPickerControl from 'src/explore/components/controls/ColorPickerControl';
 
 const defaultProps = {
-  value: { r: 0, g: 122, b: 135, a: 1 },
+  value: {
+    r: 0,
+    g: 122,
+    b: 135,
+    a: 1,
+  },
   onChange: jest.fn(),
 };
+getCategoricalSchemeRegistry()
+  .registerValue(
+    'test',
+    new CategoricalScheme({
+      id: 'test',
+      colors: ['#ff0000', '#00ff00', '#0000ff'],
+    }),
+  )
+  .setDefaultKey('test');
+test('ColorPickerControl > renders a ColorPicker component', () => {
+  jest.clearAllMocks();
+  render(<ColorPickerControl {...defaultProps} />);
 
-// eslint-disable-next-line no-restricted-globals -- TODO: Migrate from describe blocks
-describe('ColorPickerControl', () => {
-  beforeAll(() => {
-    getCategoricalSchemeRegistry()
-      .registerValue(
-        'test',
-        new CategoricalScheme({
-          id: 'test',
-          colors: ['#ff0000', '#00ff00', '#0000ff'],
-        }),
-      )
-      .setDefaultKey('test');
-  });
+  // AntD ColorPicker renders a trigger element with class
+  // AntD ColorPicker renders a trigger element with class
+  const colorPickerTrigger = document.querySelector(
+    '.ant-color-picker-trigger',
+  );
+  expect(colorPickerTrigger).toBeInTheDocument();
+});
+test('ColorPickerControl > displays the correct color value', () => {
+  jest.clearAllMocks();
+  render(<ColorPickerControl {...defaultProps} />);
 
-  beforeEach(() => {
-    jest.clearAllMocks();
-  });
+  // The color should be displayed as hex #007A87 (uppercase in AntD)
+  // The color should be displayed as hex #007A87 (uppercase in AntD)
+  expect(screen.getByText('#007A87')).toBeInTheDocument();
+});
+test('ColorPickerControl > calls onChange with RGB values when color changes', async () => {
+  jest.clearAllMocks();
+  const onChange = jest.fn();
+  render(<ColorPickerControl {...defaultProps} onChange={onChange} />);
 
-  test('renders a ColorPicker component', () => {
-    render(<ColorPickerControl {...defaultProps} />);
+  // Open the color picker
+  // Open the color picker
+  const colorPickerTrigger = document.querySelector(
+    '.ant-color-picker-trigger',
+  );
+  expect(colorPickerTrigger).toBeInTheDocument();
+  if (colorPickerTrigger) {
+    await userEvent.click(colorPickerTrigger);
+  }
 
-    // AntD ColorPicker renders a trigger element with class
-    const colorPickerTrigger = document.querySelector(
-      '.ant-color-picker-trigger',
-    );
-    expect(colorPickerTrigger).toBeInTheDocument();
-  });
+  // Note: Testing actual color selection in AntD ColorPicker would require more complex mocking
+  // as it uses complex internal components. The main functionality is covered by the component itself.
+});
+test('ColorPickerControl > includes preset colors from the categorical scheme', () => {
+  jest.clearAllMocks();
+  render(<ColorPickerControl {...defaultProps} />);
 
-  test('displays the correct color value', () => {
-    render(<ColorPickerControl {...defaultProps} />);
-
-    // The color should be displayed as hex #007A87 (uppercase in AntD)
-    expect(screen.getByText('#007A87')).toBeInTheDocument();
-  });
-
-  test('calls onChange with RGB values when color changes', async () => {
-    const onChange = jest.fn();
-    render(<ColorPickerControl {...defaultProps} onChange={onChange} />);
-
-    // Open the color picker
-    const colorPickerTrigger = document.querySelector(
-      '.ant-color-picker-trigger',
-    );
-    expect(colorPickerTrigger).toBeInTheDocument();
-
-    if (colorPickerTrigger) {
-      await userEvent.click(colorPickerTrigger);
-    }
-
-    // Note: Testing actual color selection in AntD ColorPicker would require more complex mocking
-    // as it uses complex internal components. The main functionality is covered by the component itself.
-  });
-
-  test('includes preset colors from the categorical scheme', () => {
-    render(<ColorPickerControl {...defaultProps} />);
-
-    // The component should have access to the preset colors from the registry
-    // This is tested by ensuring the component renders without errors with the presets
-    const colorPickerTrigger = document.querySelector(
-      '.ant-color-picker-trigger',
-    );
-    expect(colorPickerTrigger).toBeInTheDocument();
-  });
+  // The component should have access to the preset colors from the registry
+  // This is tested by ensuring the component renders without errors with the presets
+  // The component should have access to the preset colors from the registry
+  // This is tested by ensuring the component renders without errors with the presets
+  const colorPickerTrigger = document.querySelector(
+    '.ant-color-picker-trigger',
+  );
+  expect(colorPickerTrigger).toBeInTheDocument();
 });

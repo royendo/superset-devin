@@ -52,9 +52,7 @@ jest.mock('@superset-ui/core', () => ({
   ...jest.requireActual('@superset-ui/core'),
   isFeatureEnabled: jest.fn().mockReturnValue(false),
 }));
-
 const mockIsFeatureEnabled = isFeatureEnabled as jest.Mock;
-
 jest.mock('src/components/ErrorMessage', () => ({
   ErrorMessageWithStackTrace: () => <div data-test="error-message">Error</div>,
 }));
@@ -68,23 +66,28 @@ jest.mock('src/components/StreamingExportModal/useStreamingExport', () => ({
     startExport: mockStartExport,
     resetExport: mockResetExport,
     cancelExport: mockCancelExport,
-    progress: { status: 'streaming', rowsProcessed: 0 },
+    progress: {
+      status: 'streaming',
+      rowsProcessed: 0,
+    },
   }),
 }));
-
 jest.mock(
   'react-virtualized-auto-sizer',
   () =>
     ({ children }: { children: (params: { height: number }) => ReactChild }) =>
-      children({ height: 500 }),
+      children({
+        height: 500,
+      }),
 );
 const applicationRootMock = jest.spyOn(getBootstrapData, 'applicationRoot');
-
 const mockedProps = {
   cache: true,
   queryId: queries[0].id,
   height: 140,
-  database: { allows_virtual_table_explore: true },
+  database: {
+    allows_virtual_table_explore: true,
+  },
   displayLimit: 1000,
   defaultQueryLimit: 1000,
 };
@@ -125,446 +128,41 @@ const failedQueryWithTimeoutState = {
     },
   },
 };
-
 const newProps = {
   displayLimit: 1001,
 };
 const asyncQueryProps = {
   ...mockedProps,
-  database: { allow_run_async: true },
+  database: {
+    allow_run_async: true,
+  },
 };
-
 const reRunQueryEndpoint = 'glob:*/api/v1/sqllab/execute/';
-fetchMock.get('glob:*/api/v1/dataset/?*', { result: [] });
-fetchMock.post(reRunQueryEndpoint, { result: [] });
-fetchMock.get('glob:*/api/v1/sqllab/results/*', { result: [] });
-
+fetchMock.get('glob:*/api/v1/dataset/?*', {
+  result: [],
+});
+fetchMock.post(reRunQueryEndpoint, {
+  result: [],
+});
+fetchMock.get('glob:*/api/v1/sqllab/results/*', {
+  result: [],
+});
 beforeEach(() => {
   fetchMock.clearHistory();
 });
-
 const middlewares = [thunk];
 const mockStore = configureStore(middlewares);
 const setup = (props?: any, store?: Store) =>
   render(<ResultSet {...props} />, {
     useRedux: true,
-    ...(store && { store }),
-  });
-
-// eslint-disable-next-line no-restricted-globals -- TODO: Migrate from describe blocks
-describe('ResultSet', () => {
-  beforeAll(() => {
-    setupAGGridModules();
-  });
-
-  beforeEach(() => {
-    applicationRootMock.mockReturnValue('');
-    mockStartExport.mockClear();
-  });
-
-  // Add cleanup after each test
-  afterEach(async () => {
-    fetchMock.clearHistory();
-    cleanupExtensions();
-    // Wait for any pending effects to complete
-    await new Promise(resolve => setTimeout(resolve, 0));
-  });
-
-  test('renders a Table', async () => {
-    const { getByTestId } = setup(
-      mockedProps,
-      mockStore({
-        ...initialState,
-        user,
-        sqlLab: {
-          ...initialState.sqlLab,
-          queries: {
-            [queries[0].id]: queries[0],
-          },
-        },
-      }),
-    );
-    await waitFor(() => {
-      const table = getByTestId('table-container');
-      expect(table).toBeInTheDocument();
-    });
-  });
-
-  test('should render success query', async () => {
-    const query = queries[0];
-    const { queryAllByText, getByTestId } = setup(
-      mockedProps,
-      mockStore({
-        ...initialState,
-        user,
-        sqlLab: {
-          ...initialState.sqlLab,
-          queries: {
-            [query.id]: query,
-          },
-        },
-      }),
-    );
-
-    const table = getByTestId('table-container');
-    expect(table).toBeInTheDocument();
-
-    const firstColumn = queryAllByText(
-      query.results?.columns[0].column_name ?? '',
-    )[0];
-    const secondColumn = queryAllByText(
-      query.results?.columns[1].column_name ?? '',
-    )[0];
-    expect(firstColumn).toBeInTheDocument();
-    expect(secondColumn).toBeInTheDocument();
-
-    const exploreButton = getByTestId('explore-results-button');
-    expect(exploreButton).toBeInTheDocument();
-  });
-
-  test('should render empty results', async () => {
-    const query = {
-      ...queries[0],
-      results: { data: [] },
-    };
-    await waitFor(() => {
-      setup(
-        mockedProps,
-        mockStore({
-          ...initialState,
-          user,
-          sqlLab: {
-            ...initialState.sqlLab,
-            queries: {
-              [query.id]: query,
-            },
-          },
-        }),
-      );
-    });
-
-    const alert = screen.getByRole('alert');
-    expect(alert).toBeInTheDocument();
-    expect(alert).toHaveTextContent('The query returned no data');
-  });
-
-  test('should call reRunQuery if timed out', async () => {
-    const query = {
-      ...queries[0],
-      errorMessage: 'Your session timed out',
-    };
-    const store = mockStore({
-      ...initialState,
-      user,
-      sqlLab: {
-        ...initialState.sqlLab,
-        queries: {
-          [query.id]: query,
-        },
-      },
-    });
-
-    expect(fetchMock.callHistory.calls(reRunQueryEndpoint)).toHaveLength(0);
-    setup(mockedProps, store);
-    expect(store.getActions()).toHaveLength(1);
-    expect(store.getActions()[0].query.errorMessage).toEqual(
-      'Your session timed out',
-    );
-    expect(store.getActions()[0].type).toEqual('START_QUERY');
-    await waitFor(() =>
-      expect(fetchMock.callHistory.calls(reRunQueryEndpoint)).toHaveLength(1),
-    );
-  });
-
-  test('should not call reRunQuery if no error', async () => {
-    const query = queries[0];
-    const store = mockStore({
-      ...initialState,
-      user,
-      sqlLab: {
-        ...initialState.sqlLab,
-        queries: {
-          [query.id]: query,
-        },
-      },
-    });
-    setup(mockedProps, store);
-    expect(store.getActions()).toEqual([]);
-    expect(fetchMock.callHistory.calls(reRunQueryEndpoint)).toHaveLength(0);
-  });
-
-  test('should render cached query', async () => {
-    const store = mockStore(cachedQueryState);
-    const { rerender } = setup(
-      { ...mockedProps, queryId: cachedQuery.id },
+    ...(store && {
       store,
-    );
-
-    rerender(<ResultSet {...mockedProps} {...newProps} />);
-    expect(store.getActions()).toHaveLength(1);
-    expect(store.getActions()[0].query.results).toEqual(cachedQuery.results);
-    expect(store.getActions()[0].type).toEqual('CLEAR_QUERY_RESULTS');
+    }),
   });
-
-  test('should render stopped query', async () => {
-    await waitFor(() => {
-      setup(
-        { ...mockedProps, queryId: stoppedQuery.id },
-        mockStore(stoppedQueryState),
-      );
-    });
-
-    const alert = screen.getByRole('alert');
-    expect(alert).toBeInTheDocument();
-  });
-
-  test('should render a failed query with an errors object', async () => {
-    const { errors } = failedQueryWithErrors;
-
-    await waitFor(() => {
-      setup(
-        { ...mockedProps, queryId: failedQueryWithErrors.id },
-        mockStore(failedQueryWithErrorsState),
-      );
-    });
-    const errorMessages = screen.getAllByTestId('error-message');
-    expect(errorMessages).toHaveLength(errors.length);
-  });
-
-  test('should render a timeout error with a retrial button', async () => {
-    await waitFor(() => {
-      setup(
-        { ...mockedProps, queryId: failedQueryWithFrontendTimeoutErrors.id },
-        mockStore(failedQueryWithTimeoutState),
-      );
-    });
-    expect(
-      screen.getByRole('button', { name: /Retry fetching results/i }),
-    ).toBeInTheDocument();
-  });
-
-  test('renders if there is no limit in query.results but has queryLimit', async () => {
-    const query = {
-      ...queries[0],
-    };
-    await waitFor(() => {
-      setup(
-        mockedProps,
-        mockStore({
-          ...initialState,
-          user,
-          sqlLab: {
-            ...initialState.sqlLab,
-            queries: {
-              [query.id]: query,
-            },
-          },
-        }),
-      );
-    });
-    const { getByRole } = setup(mockedProps, mockStore(initialState));
-    expect(getByRole('grid')).toBeInTheDocument();
-  });
-
-  test('renders if there is a limit in query.results but not queryLimit', async () => {
-    const props = { ...mockedProps, queryId: queryWithNoQueryLimit.id };
-    const { getByRole } = setup(
-      props,
-      mockStore({
-        ...initialState,
-        user,
-        sqlLab: {
-          ...initialState.sqlLab,
-          queries: {
-            [queryWithNoQueryLimit.id]: queryWithNoQueryLimit,
-          },
-        },
-      }),
-    );
-    expect(getByRole('grid')).toBeInTheDocument();
-  });
-
-  test('Async queries - renders "Fetch data preview" button when data preview has no results', () => {
-    const asyncRefetchDataPreviewQuery = {
-      ...queries[0],
-      state: 'success',
-      results: undefined,
-      isDataPreview: true,
-    };
-    setup(
-      { ...asyncQueryProps, queryId: asyncRefetchDataPreviewQuery.id },
-      mockStore({
-        ...initialState,
-        user,
-        sqlLab: {
-          ...initialState.sqlLab,
-          queries: {
-            [asyncRefetchDataPreviewQuery.id]: asyncRefetchDataPreviewQuery,
-          },
-        },
-      }),
-    );
-    expect(
-      screen.getByRole('button', {
-        name: /fetch data preview/i,
-      }),
-    ).toBeVisible();
-    expect(screen.queryByRole('grid')).not.toBeInTheDocument();
-  });
-
-  test('Async queries - renders "Refetch results" button when a query has no results', () => {
-    const asyncRefetchResultsTableQuery = {
-      ...queries[0],
-      state: 'success',
-      results: undefined,
-      resultsKey: 'async results key',
-    };
-
-    setup(
-      { ...asyncQueryProps, queryId: asyncRefetchResultsTableQuery.id },
-      mockStore({
-        ...initialState,
-        user,
-        sqlLab: {
-          ...initialState.sqlLab,
-          queries: {
-            [asyncRefetchResultsTableQuery.id]: asyncRefetchResultsTableQuery,
-          },
-        },
-      }),
-    );
-    expect(
-      screen.getByRole('button', {
-        name: /refetch results/i,
-      }),
-    ).toBeVisible();
-    expect(screen.queryByRole('grid')).not.toBeInTheDocument();
-  });
-
-  test('Async queries - renders on the first call', () => {
-    const query = {
-      ...queries[0],
-    };
-    setup(
-      { ...asyncQueryProps, queryId: query.id },
-      mockStore({
-        ...initialState,
-        user,
-        sqlLab: {
-          ...initialState.sqlLab,
-          queries: {
-            [query.id]: query,
-          },
-        },
-      }),
-    );
-    expect(screen.getByRole('grid')).toBeVisible();
-    expect(
-      screen.queryByRole('button', {
-        name: /fetch data preview/i,
-      }),
-    ).not.toBeInTheDocument();
-    expect(
-      screen.queryByRole('button', {
-        name: /refetch results/i,
-      }),
-    ).not.toBeInTheDocument();
-  });
-
-  test.each(['', '/myapp'])(
-    'should allow download as CSV when user has permission to export data with app_root=%s',
-    async app_root => {
-      applicationRootMock.mockReturnValue(app_root);
-      const { queryByTestId } = setup(
-        mockedProps,
-        mockStore({
-          ...initialState,
-          user: {
-            ...user,
-            roles: {
-              sql_lab: [['can_export_csv', 'SQLLab']],
-            },
-          },
-          sqlLab: {
-            ...initialState.sqlLab,
-            queries: {
-              [queries[0].id]: queries[0],
-            },
-          },
-        }),
-      );
-      expect(queryByTestId('export-csv-button')).toBeInTheDocument();
-      const export_csv_button = screen.getByTestId('export-csv-button');
-      expect(export_csv_button).toHaveAttribute(
-        'href',
-        expect.stringMatching(
-          new RegExp(`^${app_root}/api/v1/sqllab/export/[a-zA-Z0-9]+/$`),
-        ),
-      );
-    },
-  );
-
-  test('should display a popup message when the CSV content is limited to the dropdown limit', async () => {
-    const queryLimit = 2;
-    const { getByTestId, findByRole } = setup(
-      mockedProps,
-      mockStore({
-        ...initialState,
-        user: {
-          ...user,
-          roles: {
-            sql_lab: [['can_export_csv', 'SQLLab']],
-          },
-        },
-        sqlLab: {
-          ...initialState.sqlLab,
-          queries: {
-            [queries[0].id]: {
-              ...queries[0],
-              limitingFactor: 'DROPDOWN',
-              queryLimit,
-            },
-          },
-        },
-      }),
-    );
-
-    await waitFor(() => {
-      const downloadButton = getByTestId('export-csv-button');
-      expect(downloadButton).toBeInTheDocument();
-    });
-
-    const downloadButton = getByTestId('export-csv-button');
-    await waitFor(() => fireEvent.click(downloadButton));
-
-    const warningModal = await findByRole('dialog');
-    await waitFor(() => {
-      expect(
-        within(warningModal).getByText(`Download is on the way`),
-      ).toBeInTheDocument();
-    });
-  });
-
-  test('should not allow download as CSV when user does not have permission to export data', async () => {
-    const { queryByTestId } = setup(
-      mockedProps,
-      mockStore({
-        ...initialState,
-        user,
-        sqlLab: {
-          ...initialState.sqlLab,
-          queries: {
-            [queries[0].id]: queries[0],
-          },
-        },
-      }),
-    );
-    const csvButton = queryByTestId('export-csv-button');
-    expect(csvButton).toBeInTheDocument();
-    expect(csvButton).toBeDisabled();
-  });
-
-  test('should allow copy to clipboard when user has permission to export data', async () => {
+test.each(['', '/myapp'])(
+  'should allow download as CSV when user has permission to export data with app_root=%s',
+  async app_root => {
+    applicationRootMock.mockReturnValue(app_root);
     const { queryByTestId } = setup(
       mockedProps,
       mockStore({
@@ -583,81 +181,46 @@ describe('ResultSet', () => {
         },
       }),
     );
-    expect(queryByTestId('copy-to-clipboard-button')).toBeInTheDocument();
-  });
-
-  test('should not allow copy to clipboard when user does not have permission to export data', async () => {
-    const { queryByTestId } = setup(
-      mockedProps,
-      mockStore({
-        ...initialState,
-        user,
-        sqlLab: {
-          ...initialState.sqlLab,
-          queries: {
-            [queries[0].id]: queries[0],
-          },
-        },
-      }),
+    expect(queryByTestId('export-csv-button')).toBeInTheDocument();
+    const export_csv_button = screen.getByTestId('export-csv-button');
+    expect(export_csv_button).toHaveAttribute(
+      'href',
+      expect.stringMatching(
+        new RegExp(`^${app_root}/api/v1/sqllab/export/[a-zA-Z0-9]+/$`),
+      ),
     );
-    const clipboardButton = queryByTestId('copy-to-clipboard-button');
-    expect(clipboardButton).toBeInTheDocument();
-    expect(clipboardButton).toBeDisabled();
-  });
-
-  test('should include sqlEditorImmutableId in query object when fetching results', async () => {
-    const queryWithResultsKey = {
-      ...queries[0],
-      resultsKey: 'test-results-key',
-      sqlEditorImmutableId: 'test-immutable-id-123',
-    };
-
-    const store = mockStore({
-      ...initialState,
-      user,
-      sqlLab: {
-        ...initialState.sqlLab,
-        queries: {
-          [queryWithResultsKey.id]: queryWithResultsKey,
-        },
-      },
-    });
-
-    setup({ ...mockedProps, queryId: queryWithResultsKey.id }, store);
-
-    await waitFor(() => {
-      // Check that REQUEST_QUERY_RESULTS action was dispatched
-      const actions = store.getActions();
-      const requestAction = actions.find(
-        action => action.type === 'REQUEST_QUERY_RESULTS',
-      );
-      expect(requestAction).toBeDefined();
-      // Verify sqlEditorImmutableId is present in the query object
-      expect(requestAction?.query?.sqlEditorImmutableId).toBe(
-        'test-immutable-id-123',
-      );
-    });
-
-    // Verify the API was called
-    const resultsCalls = fetchMock.callHistory.calls(
-      'glob:*/api/v1/sqllab/results/*',
-    );
-    expect(resultsCalls).toHaveLength(1);
-  });
-
-  test('should use non-streaming export (href) when rows below threshold', async () => {
-    // This test validates that when rows < CSV_STREAMING_ROW_THRESHOLD,
-    // the component uses the direct download href instead of streaming export.
-    const appRoot = '/superset';
+  },
+);
+test.each([
+  {
+    name: 'no prefix (default deployment)',
+    appRoot: '',
+    expectedUrl: '/api/v1/sqllab/export_streaming/',
+  },
+  {
+    name: 'with subdirectory prefix',
+    appRoot: '/superset',
+    expectedUrl: '/superset/api/v1/sqllab/export_streaming/',
+  },
+  {
+    name: 'with nested subdirectory prefix',
+    appRoot: '/my-app/superset',
+    expectedUrl: '/my-app/superset/api/v1/sqllab/export_streaming/',
+  },
+])(
+  'streaming export URL respects app root configuration: $name',
+  async ({ appRoot, expectedUrl }) => {
+    // This test validates that streaming export startExport receives the correct URL
+    // based on the applicationRoot configuration.
     applicationRootMock.mockReturnValue(appRoot);
 
-    // Create a query with rows BELOW the threshold
-    const smallQuery = {
+    // Create a query with enough rows to trigger streaming export (>= threshold)
+    const largeQuery = {
       ...queries[0],
-      rows: 500, // Below the 1000 threshold
+      rows: 5000,
+      // Above the default 1000 threshold
       limitingFactor: 'NOT_LIMITED',
     };
-
     const { getByTestId } = setup(
       mockedProps,
       mockStore({
@@ -671,7 +234,7 @@ describe('ResultSet', () => {
         sqlLab: {
           ...initialState.sqlLab,
           queries: {
-            [smallQuery.id]: smallQuery,
+            [largeQuery.id]: largeQuery,
           },
         },
         common: {
@@ -681,313 +244,96 @@ describe('ResultSet', () => {
         },
       }),
     );
-
     await waitFor(() => {
       expect(getByTestId('export-csv-button')).toBeInTheDocument();
     });
-
     const exportButton = getByTestId('export-csv-button');
-
-    // Non-streaming export should have href attribute with prefixed URL
-    expect(exportButton).toHaveAttribute(
-      'href',
-      expect.stringMatching(new RegExp(`^${appRoot}/api/v1/sqllab/export/`)),
-    );
-
-    // Click should NOT trigger startExport for non-streaming
     fireEvent.click(exportButton);
-    expect(mockStartExport).not.toHaveBeenCalled();
-  });
 
-  test.each([
-    {
-      name: 'no prefix (default deployment)',
-      appRoot: '',
-      expectedUrl: '/api/v1/sqllab/export_streaming/',
-    },
-    {
-      name: 'with subdirectory prefix',
-      appRoot: '/superset',
-      expectedUrl: '/superset/api/v1/sqllab/export_streaming/',
-    },
-    {
-      name: 'with nested subdirectory prefix',
-      appRoot: '/my-app/superset',
-      expectedUrl: '/my-app/superset/api/v1/sqllab/export_streaming/',
-    },
-  ])(
-    'streaming export URL respects app root configuration: $name',
-    async ({ appRoot, expectedUrl }) => {
-      // This test validates that streaming export startExport receives the correct URL
-      // based on the applicationRoot configuration.
-      applicationRootMock.mockReturnValue(appRoot);
+    // Verify startExport was called exactly once
+    expect(mockStartExport).toHaveBeenCalledTimes(1);
 
-      // Create a query with enough rows to trigger streaming export (>= threshold)
-      const largeQuery = {
-        ...queries[0],
-        rows: 5000, // Above the default 1000 threshold
-        limitingFactor: 'NOT_LIMITED',
-      };
-
-      const { getByTestId } = setup(
-        mockedProps,
-        mockStore({
-          ...initialState,
-          user: {
-            ...user,
-            roles: {
-              sql_lab: [['can_export_csv', 'SQLLab']],
-            },
-          },
-          sqlLab: {
-            ...initialState.sqlLab,
-            queries: {
-              [largeQuery.id]: largeQuery,
-            },
-          },
-          common: {
-            conf: {
-              CSV_STREAMING_ROW_THRESHOLD: 1000,
-            },
-          },
-        }),
-      );
-
-      await waitFor(() => {
-        expect(getByTestId('export-csv-button')).toBeInTheDocument();
-      });
-
-      const exportButton = getByTestId('export-csv-button');
-      fireEvent.click(exportButton);
-
-      // Verify startExport was called exactly once
-      expect(mockStartExport).toHaveBeenCalledTimes(1);
-
-      // The URL should match the expected prefixed URL
-      expect(mockStartExport).toHaveBeenCalledWith(
-        expect.objectContaining({
-          url: expectedUrl,
-        }),
-      );
-    },
+    // The URL should match the expected prefixed URL
+    expect(mockStartExport).toHaveBeenCalledWith(
+      expect.objectContaining({
+        url: expectedUrl,
+      }),
+    );
+  },
+);
+setupAGGridModules();
+test('ResultSet > renders a Table', async () => {
+  applicationRootMock.mockReturnValue('');
+  mockStartExport.mockClear();
+  const { getByTestId } = setup(
+    mockedProps,
+    mockStore({
+      ...initialState,
+      user,
+      sqlLab: {
+        ...initialState.sqlLab,
+        queries: {
+          [queries[0].id]: queries[0],
+        },
+      },
+    }),
   );
-
-  test('should show CSV button with granular can_export_data permission when flag is ON', async () => {
-    mockIsFeatureEnabled.mockImplementation(
-      (flag: FeatureFlag) => flag === FeatureFlag.GranularExportControls,
-    );
-    const { queryByTestId } = setup(
-      mockedProps,
-      mockStore({
-        ...initialState,
-        user: {
-          ...user,
-          roles: {
-            sql_lab: [['can_export_data', 'Superset']],
-          },
-        },
-        sqlLab: {
-          ...initialState.sqlLab,
-          queries: {
-            [queries[0].id]: queries[0],
-          },
-        },
-      }),
-    );
-    const csvButton = queryByTestId('export-csv-button');
-    expect(csvButton).toBeInTheDocument();
-    expect(csvButton).toBeEnabled();
-    mockIsFeatureEnabled.mockReset();
+  await waitFor(() => {
+    const table = getByTestId('table-container');
+    expect(table).toBeInTheDocument();
   });
-
-  test('should disable CSV button when granular flag is ON and user lacks can_export_data', async () => {
-    mockIsFeatureEnabled.mockImplementation(
-      (flag: FeatureFlag) => flag === FeatureFlag.GranularExportControls,
-    );
-    const { queryByTestId } = setup(
-      mockedProps,
-      mockStore({
-        ...initialState,
-        user: {
-          ...user,
-          roles: {
-            sql_lab: [],
-          },
+  fetchMock.clearHistory();
+  cleanupExtensions();
+  // Wait for any pending effects to complete
+  // Wait for any pending effects to complete
+  await new Promise(resolve => setTimeout(resolve, 0));
+});
+test('ResultSet > should render success query', async () => {
+  applicationRootMock.mockReturnValue('');
+  mockStartExport.mockClear();
+  const query = queries[0];
+  const { queryAllByText, getByTestId } = setup(
+    mockedProps,
+    mockStore({
+      ...initialState,
+      user,
+      sqlLab: {
+        ...initialState.sqlLab,
+        queries: {
+          [query.id]: query,
         },
-        sqlLab: {
-          ...initialState.sqlLab,
-          queries: {
-            [queries[0].id]: queries[0],
-          },
-        },
-      }),
-    );
-    const csvButton = queryByTestId('export-csv-button');
-    expect(csvButton).toBeInTheDocument();
-    expect(csvButton).toBeDisabled();
-    mockIsFeatureEnabled.mockReset();
-  });
-
-  test('should show clipboard button with granular can_copy_clipboard permission when flag is ON', async () => {
-    mockIsFeatureEnabled.mockImplementation(
-      (flag: FeatureFlag) => flag === FeatureFlag.GranularExportControls,
-    );
-    const { queryByTestId } = setup(
-      mockedProps,
-      mockStore({
-        ...initialState,
-        user: {
-          ...user,
-          roles: {
-            sql_lab: [['can_copy_clipboard', 'Superset']],
-          },
-        },
-        sqlLab: {
-          ...initialState.sqlLab,
-          queries: {
-            [queries[0].id]: queries[0],
-          },
-        },
-      }),
-    );
-    const clipboardButton = queryByTestId('copy-to-clipboard-button');
-    expect(clipboardButton).toBeInTheDocument();
-    expect(clipboardButton).toBeEnabled();
-    mockIsFeatureEnabled.mockReset();
-  });
-
-  test('should disable clipboard button when granular flag is ON and user lacks can_copy_clipboard', async () => {
-    mockIsFeatureEnabled.mockImplementation(
-      (flag: FeatureFlag) => flag === FeatureFlag.GranularExportControls,
-    );
-    const { queryByTestId } = setup(
-      mockedProps,
-      mockStore({
-        ...initialState,
-        user: {
-          ...user,
-          roles: {
-            sql_lab: [['can_export_data', 'Superset']],
-          },
-        },
-        sqlLab: {
-          ...initialState.sqlLab,
-          queries: {
-            [queries[0].id]: queries[0],
-          },
-        },
-      }),
-    );
-    const clipboardButton = queryByTestId('copy-to-clipboard-button');
-    expect(clipboardButton).toBeInTheDocument();
-    expect(clipboardButton).toBeDisabled();
-    mockIsFeatureEnabled.mockReset();
-  });
-
-  test('should use legacy can_export_csv for both CSV and clipboard when granular flag is OFF', async () => {
-    mockIsFeatureEnabled.mockReturnValue(false);
-    const { queryByTestId } = setup(
-      mockedProps,
-      mockStore({
-        ...initialState,
-        user: {
-          ...user,
-          roles: {
-            sql_lab: [['can_export_csv', 'SQLLab']],
-          },
-        },
-        sqlLab: {
-          ...initialState.sqlLab,
-          queries: {
-            [queries[0].id]: queries[0],
-          },
-        },
-      }),
-    );
-    const csvButton = queryByTestId('export-csv-button');
-    const clipboardButton = queryByTestId('copy-to-clipboard-button');
-    expect(csvButton).toBeInTheDocument();
-    expect(csvButton).toBeEnabled();
-    expect(clipboardButton).toBeInTheDocument();
-    expect(clipboardButton).toBeEnabled();
-    mockIsFeatureEnabled.mockReset();
-  });
-
-  test('disabled CSV button should show permission tooltip when granular flag is ON', async () => {
-    mockIsFeatureEnabled.mockImplementation(
-      (flag: FeatureFlag) => flag === FeatureFlag.GranularExportControls,
-    );
-    const { getByTestId } = setup(
-      mockedProps,
-      mockStore({
-        ...initialState,
-        user: {
-          ...user,
-          roles: {
-            sql_lab: [['can_copy_clipboard', 'Superset']],
-          },
-        },
-        sqlLab: {
-          ...initialState.sqlLab,
-          queries: {
-            [queries[0].id]: queries[0],
-          },
-        },
-      }),
-    );
-    const csvButton = getByTestId('export-csv-button');
-    expect(csvButton).toBeDisabled();
-    fireEvent.mouseOver(csvButton.parentElement ?? csvButton);
-    await waitFor(() => {
-      expect(
-        screen.getByText("You don't have permission to export data"),
-      ).toBeInTheDocument();
-    });
-    mockIsFeatureEnabled.mockReset();
-  });
-
-  test('disabled clipboard button should show permission tooltip when granular flag is ON', async () => {
-    mockIsFeatureEnabled.mockImplementation(
-      (flag: FeatureFlag) => flag === FeatureFlag.GranularExportControls,
-    );
-    const { getByTestId } = setup(
-      mockedProps,
-      mockStore({
-        ...initialState,
-        user: {
-          ...user,
-          roles: {
-            sql_lab: [['can_export_data', 'Superset']],
-          },
-        },
-        sqlLab: {
-          ...initialState.sqlLab,
-          queries: {
-            [queries[0].id]: queries[0],
-          },
-        },
-      }),
-    );
-    const clipboardButton = getByTestId('copy-to-clipboard-button');
-    expect(clipboardButton).toBeDisabled();
-    fireEvent.mouseOver(clipboardButton.parentElement ?? clipboardButton);
-    await waitFor(() => {
-      expect(
-        screen.getByText("You don't have permission to copy to clipboard"),
-      ).toBeInTheDocument();
-    });
-    mockIsFeatureEnabled.mockReset();
-  });
-
-  test('renders contributed toolbar action in results slot', async () => {
-    registerToolbarAction(
-      ViewLocations.sqllab.results,
-      'test-results-action',
-      'Results Action',
-      jest.fn(),
-    );
-
-    const { getByTestId } = setup(
+      },
+    }),
+  );
+  const table = getByTestId('table-container');
+  expect(table).toBeInTheDocument();
+  const firstColumn = queryAllByText(
+    query.results?.columns[0].column_name ?? '',
+  )[0];
+  const secondColumn = queryAllByText(
+    query.results?.columns[1].column_name ?? '',
+  )[0];
+  expect(firstColumn).toBeInTheDocument();
+  expect(secondColumn).toBeInTheDocument();
+  const exploreButton = getByTestId('explore-results-button');
+  expect(exploreButton).toBeInTheDocument();
+  fetchMock.clearHistory();
+  cleanupExtensions();
+  // Wait for any pending effects to complete
+  // Wait for any pending effects to complete
+  await new Promise(resolve => setTimeout(resolve, 0));
+});
+test('ResultSet > should render empty results', async () => {
+  applicationRootMock.mockReturnValue('');
+  mockStartExport.mockClear();
+  const query = {
+    ...queries[0],
+    results: {
+      data: [],
+    },
+  };
+  await waitFor(() => {
+    setup(
       mockedProps,
       mockStore({
         ...initialState,
@@ -995,18 +341,846 @@ describe('ResultSet', () => {
         sqlLab: {
           ...initialState.sqlLab,
           queries: {
-            [queries[0].id]: queries[0],
+            [query.id]: query,
           },
         },
       }),
     );
-
-    await waitFor(() => {
-      expect(getByTestId('table-container')).toBeInTheDocument();
-    });
-
+  });
+  const alert = screen.getByRole('alert');
+  expect(alert).toBeInTheDocument();
+  expect(alert).toHaveTextContent('The query returned no data');
+  fetchMock.clearHistory();
+  cleanupExtensions();
+  // Wait for any pending effects to complete
+  // Wait for any pending effects to complete
+  await new Promise(resolve => setTimeout(resolve, 0));
+});
+test('ResultSet > should call reRunQuery if timed out', async () => {
+  applicationRootMock.mockReturnValue('');
+  mockStartExport.mockClear();
+  const query = {
+    ...queries[0],
+    errorMessage: 'Your session timed out',
+  };
+  const store = mockStore({
+    ...initialState,
+    user,
+    sqlLab: {
+      ...initialState.sqlLab,
+      queries: {
+        [query.id]: query,
+      },
+    },
+  });
+  expect(fetchMock.callHistory.calls(reRunQueryEndpoint)).toHaveLength(0);
+  setup(mockedProps, store);
+  expect(store.getActions()).toHaveLength(1);
+  expect(store.getActions()[0].query.errorMessage).toEqual(
+    'Your session timed out',
+  );
+  expect(store.getActions()[0].type).toEqual('START_QUERY');
+  await waitFor(() =>
+    expect(fetchMock.callHistory.calls(reRunQueryEndpoint)).toHaveLength(1),
+  );
+  fetchMock.clearHistory();
+  cleanupExtensions();
+  // Wait for any pending effects to complete
+  // Wait for any pending effects to complete
+  await new Promise(resolve => setTimeout(resolve, 0));
+});
+test('ResultSet > should not call reRunQuery if no error', async () => {
+  applicationRootMock.mockReturnValue('');
+  mockStartExport.mockClear();
+  const query = queries[0];
+  const store = mockStore({
+    ...initialState,
+    user,
+    sqlLab: {
+      ...initialState.sqlLab,
+      queries: {
+        [query.id]: query,
+      },
+    },
+  });
+  setup(mockedProps, store);
+  expect(store.getActions()).toEqual([]);
+  expect(fetchMock.callHistory.calls(reRunQueryEndpoint)).toHaveLength(0);
+  fetchMock.clearHistory();
+  cleanupExtensions();
+  // Wait for any pending effects to complete
+  // Wait for any pending effects to complete
+  await new Promise(resolve => setTimeout(resolve, 0));
+});
+test('ResultSet > should render cached query', async () => {
+  applicationRootMock.mockReturnValue('');
+  mockStartExport.mockClear();
+  const store = mockStore(cachedQueryState);
+  const { rerender } = setup(
+    {
+      ...mockedProps,
+      queryId: cachedQuery.id,
+    },
+    store,
+  );
+  rerender(<ResultSet {...mockedProps} {...newProps} />);
+  expect(store.getActions()).toHaveLength(1);
+  expect(store.getActions()[0].query.results).toEqual(cachedQuery.results);
+  expect(store.getActions()[0].type).toEqual('CLEAR_QUERY_RESULTS');
+  fetchMock.clearHistory();
+  cleanupExtensions();
+  // Wait for any pending effects to complete
+  // Wait for any pending effects to complete
+  await new Promise(resolve => setTimeout(resolve, 0));
+});
+test('ResultSet > should render stopped query', async () => {
+  applicationRootMock.mockReturnValue('');
+  mockStartExport.mockClear();
+  await waitFor(() => {
+    setup(
+      {
+        ...mockedProps,
+        queryId: stoppedQuery.id,
+      },
+      mockStore(stoppedQueryState),
+    );
+  });
+  const alert = screen.getByRole('alert');
+  expect(alert).toBeInTheDocument();
+  fetchMock.clearHistory();
+  cleanupExtensions();
+  // Wait for any pending effects to complete
+  // Wait for any pending effects to complete
+  await new Promise(resolve => setTimeout(resolve, 0));
+});
+test('ResultSet > should render a failed query with an errors object', async () => {
+  applicationRootMock.mockReturnValue('');
+  mockStartExport.mockClear();
+  const { errors } = failedQueryWithErrors;
+  await waitFor(() => {
+    setup(
+      {
+        ...mockedProps,
+        queryId: failedQueryWithErrors.id,
+      },
+      mockStore(failedQueryWithErrorsState),
+    );
+  });
+  const errorMessages = screen.getAllByTestId('error-message');
+  expect(errorMessages).toHaveLength(errors.length);
+  fetchMock.clearHistory();
+  cleanupExtensions();
+  // Wait for any pending effects to complete
+  // Wait for any pending effects to complete
+  await new Promise(resolve => setTimeout(resolve, 0));
+});
+test('ResultSet > should render a timeout error with a retrial button', async () => {
+  applicationRootMock.mockReturnValue('');
+  mockStartExport.mockClear();
+  await waitFor(() => {
+    setup(
+      {
+        ...mockedProps,
+        queryId: failedQueryWithFrontendTimeoutErrors.id,
+      },
+      mockStore(failedQueryWithTimeoutState),
+    );
+  });
+  expect(
+    screen.getByRole('button', {
+      name: /Retry fetching results/i,
+    }),
+  ).toBeInTheDocument();
+  fetchMock.clearHistory();
+  cleanupExtensions();
+  // Wait for any pending effects to complete
+  // Wait for any pending effects to complete
+  await new Promise(resolve => setTimeout(resolve, 0));
+});
+test('ResultSet > renders if there is no limit in query.results but has queryLimit', async () => {
+  applicationRootMock.mockReturnValue('');
+  mockStartExport.mockClear();
+  const query = {
+    ...queries[0],
+  };
+  await waitFor(() => {
+    setup(
+      mockedProps,
+      mockStore({
+        ...initialState,
+        user,
+        sqlLab: {
+          ...initialState.sqlLab,
+          queries: {
+            [query.id]: query,
+          },
+        },
+      }),
+    );
+  });
+  const { getByRole } = setup(mockedProps, mockStore(initialState));
+  expect(getByRole('grid')).toBeInTheDocument();
+  fetchMock.clearHistory();
+  cleanupExtensions();
+  // Wait for any pending effects to complete
+  // Wait for any pending effects to complete
+  await new Promise(resolve => setTimeout(resolve, 0));
+});
+test('ResultSet > renders if there is a limit in query.results but not queryLimit', async () => {
+  applicationRootMock.mockReturnValue('');
+  mockStartExport.mockClear();
+  const props = {
+    ...mockedProps,
+    queryId: queryWithNoQueryLimit.id,
+  };
+  const { getByRole } = setup(
+    props,
+    mockStore({
+      ...initialState,
+      user,
+      sqlLab: {
+        ...initialState.sqlLab,
+        queries: {
+          [queryWithNoQueryLimit.id]: queryWithNoQueryLimit,
+        },
+      },
+    }),
+  );
+  expect(getByRole('grid')).toBeInTheDocument();
+  fetchMock.clearHistory();
+  cleanupExtensions();
+  // Wait for any pending effects to complete
+  // Wait for any pending effects to complete
+  await new Promise(resolve => setTimeout(resolve, 0));
+});
+test('ResultSet > Async queries - renders "Fetch data preview" button when data preview has no results', async () => {
+  applicationRootMock.mockReturnValue('');
+  mockStartExport.mockClear();
+  const asyncRefetchDataPreviewQuery = {
+    ...queries[0],
+    state: 'success',
+    results: undefined,
+    isDataPreview: true,
+  };
+  setup(
+    {
+      ...asyncQueryProps,
+      queryId: asyncRefetchDataPreviewQuery.id,
+    },
+    mockStore({
+      ...initialState,
+      user,
+      sqlLab: {
+        ...initialState.sqlLab,
+        queries: {
+          [asyncRefetchDataPreviewQuery.id]: asyncRefetchDataPreviewQuery,
+        },
+      },
+    }),
+  );
+  expect(
+    screen.getByRole('button', {
+      name: /fetch data preview/i,
+    }),
+  ).toBeVisible();
+  expect(screen.queryByRole('grid')).not.toBeInTheDocument();
+  fetchMock.clearHistory();
+  cleanupExtensions();
+  // Wait for any pending effects to complete
+  // Wait for any pending effects to complete
+  await new Promise(resolve => setTimeout(resolve, 0));
+});
+test('ResultSet > Async queries - renders "Refetch results" button when a query has no results', async () => {
+  applicationRootMock.mockReturnValue('');
+  mockStartExport.mockClear();
+  const asyncRefetchResultsTableQuery = {
+    ...queries[0],
+    state: 'success',
+    results: undefined,
+    resultsKey: 'async results key',
+  };
+  setup(
+    {
+      ...asyncQueryProps,
+      queryId: asyncRefetchResultsTableQuery.id,
+    },
+    mockStore({
+      ...initialState,
+      user,
+      sqlLab: {
+        ...initialState.sqlLab,
+        queries: {
+          [asyncRefetchResultsTableQuery.id]: asyncRefetchResultsTableQuery,
+        },
+      },
+    }),
+  );
+  expect(
+    screen.getByRole('button', {
+      name: /refetch results/i,
+    }),
+  ).toBeVisible();
+  expect(screen.queryByRole('grid')).not.toBeInTheDocument();
+  fetchMock.clearHistory();
+  cleanupExtensions();
+  // Wait for any pending effects to complete
+  // Wait for any pending effects to complete
+  await new Promise(resolve => setTimeout(resolve, 0));
+});
+test('ResultSet > Async queries - renders on the first call', async () => {
+  applicationRootMock.mockReturnValue('');
+  mockStartExport.mockClear();
+  const query = {
+    ...queries[0],
+  };
+  setup(
+    {
+      ...asyncQueryProps,
+      queryId: query.id,
+    },
+    mockStore({
+      ...initialState,
+      user,
+      sqlLab: {
+        ...initialState.sqlLab,
+        queries: {
+          [query.id]: query,
+        },
+      },
+    }),
+  );
+  expect(screen.getByRole('grid')).toBeVisible();
+  expect(
+    screen.queryByRole('button', {
+      name: /fetch data preview/i,
+    }),
+  ).not.toBeInTheDocument();
+  expect(
+    screen.queryByRole('button', {
+      name: /refetch results/i,
+    }),
+  ).not.toBeInTheDocument();
+  fetchMock.clearHistory();
+  cleanupExtensions();
+  // Wait for any pending effects to complete
+  // Wait for any pending effects to complete
+  await new Promise(resolve => setTimeout(resolve, 0));
+});
+test('ResultSet > should display a popup message when the CSV content is limited to the dropdown limit', async () => {
+  applicationRootMock.mockReturnValue('');
+  mockStartExport.mockClear();
+  const queryLimit = 2;
+  const { getByTestId, findByRole } = setup(
+    mockedProps,
+    mockStore({
+      ...initialState,
+      user: {
+        ...user,
+        roles: {
+          sql_lab: [['can_export_csv', 'SQLLab']],
+        },
+      },
+      sqlLab: {
+        ...initialState.sqlLab,
+        queries: {
+          [queries[0].id]: {
+            ...queries[0],
+            limitingFactor: 'DROPDOWN',
+            queryLimit,
+          },
+        },
+      },
+    }),
+  );
+  await waitFor(() => {
+    const downloadButton = getByTestId('export-csv-button');
+    expect(downloadButton).toBeInTheDocument();
+  });
+  const downloadButton = getByTestId('export-csv-button');
+  await waitFor(() => fireEvent.click(downloadButton));
+  const warningModal = await findByRole('dialog');
+  await waitFor(() => {
     expect(
-      screen.getByRole('button', { name: 'Results Action' }),
+      within(warningModal).getByText(`Download is on the way`),
     ).toBeInTheDocument();
   });
+  fetchMock.clearHistory();
+  cleanupExtensions();
+  // Wait for any pending effects to complete
+  // Wait for any pending effects to complete
+  await new Promise(resolve => setTimeout(resolve, 0));
+});
+test('ResultSet > should not allow download as CSV when user does not have permission to export data', async () => {
+  applicationRootMock.mockReturnValue('');
+  mockStartExport.mockClear();
+  const { queryByTestId } = setup(
+    mockedProps,
+    mockStore({
+      ...initialState,
+      user,
+      sqlLab: {
+        ...initialState.sqlLab,
+        queries: {
+          [queries[0].id]: queries[0],
+        },
+      },
+    }),
+  );
+  const csvButton = queryByTestId('export-csv-button');
+  expect(csvButton).toBeInTheDocument();
+  expect(csvButton).toBeDisabled();
+  fetchMock.clearHistory();
+  cleanupExtensions();
+  // Wait for any pending effects to complete
+  // Wait for any pending effects to complete
+  await new Promise(resolve => setTimeout(resolve, 0));
+});
+test('ResultSet > should allow copy to clipboard when user has permission to export data', async () => {
+  applicationRootMock.mockReturnValue('');
+  mockStartExport.mockClear();
+  const { queryByTestId } = setup(
+    mockedProps,
+    mockStore({
+      ...initialState,
+      user: {
+        ...user,
+        roles: {
+          sql_lab: [['can_export_csv', 'SQLLab']],
+        },
+      },
+      sqlLab: {
+        ...initialState.sqlLab,
+        queries: {
+          [queries[0].id]: queries[0],
+        },
+      },
+    }),
+  );
+  expect(queryByTestId('copy-to-clipboard-button')).toBeInTheDocument();
+  fetchMock.clearHistory();
+  cleanupExtensions();
+  // Wait for any pending effects to complete
+  // Wait for any pending effects to complete
+  await new Promise(resolve => setTimeout(resolve, 0));
+});
+test('ResultSet > should not allow copy to clipboard when user does not have permission to export data', async () => {
+  applicationRootMock.mockReturnValue('');
+  mockStartExport.mockClear();
+  const { queryByTestId } = setup(
+    mockedProps,
+    mockStore({
+      ...initialState,
+      user,
+      sqlLab: {
+        ...initialState.sqlLab,
+        queries: {
+          [queries[0].id]: queries[0],
+        },
+      },
+    }),
+  );
+  const clipboardButton = queryByTestId('copy-to-clipboard-button');
+  expect(clipboardButton).toBeInTheDocument();
+  expect(clipboardButton).toBeDisabled();
+  fetchMock.clearHistory();
+  cleanupExtensions();
+  // Wait for any pending effects to complete
+  // Wait for any pending effects to complete
+  await new Promise(resolve => setTimeout(resolve, 0));
+});
+test('ResultSet > should include sqlEditorImmutableId in query object when fetching results', async () => {
+  applicationRootMock.mockReturnValue('');
+  mockStartExport.mockClear();
+  const queryWithResultsKey = {
+    ...queries[0],
+    resultsKey: 'test-results-key',
+    sqlEditorImmutableId: 'test-immutable-id-123',
+  };
+  const store = mockStore({
+    ...initialState,
+    user,
+    sqlLab: {
+      ...initialState.sqlLab,
+      queries: {
+        [queryWithResultsKey.id]: queryWithResultsKey,
+      },
+    },
+  });
+  setup(
+    {
+      ...mockedProps,
+      queryId: queryWithResultsKey.id,
+    },
+    store,
+  );
+  await waitFor(() => {
+    // Check that REQUEST_QUERY_RESULTS action was dispatched
+    const actions = store.getActions();
+    const requestAction = actions.find(
+      action => action.type === 'REQUEST_QUERY_RESULTS',
+    );
+    expect(requestAction).toBeDefined();
+    // Verify sqlEditorImmutableId is present in the query object
+    expect(requestAction?.query?.sqlEditorImmutableId).toBe(
+      'test-immutable-id-123',
+    );
+  });
+
+  // Verify the API was called
+  // Verify the API was called
+  const resultsCalls = fetchMock.callHistory.calls(
+    'glob:*/api/v1/sqllab/results/*',
+  );
+  expect(resultsCalls).toHaveLength(1);
+  fetchMock.clearHistory();
+  cleanupExtensions();
+  // Wait for any pending effects to complete
+  // Wait for any pending effects to complete
+  await new Promise(resolve => setTimeout(resolve, 0));
+});
+test('ResultSet > should use non-streaming export (href) when rows below threshold', async () => {
+  applicationRootMock.mockReturnValue('');
+  mockStartExport.mockClear();
+  // This test validates that when rows < CSV_STREAMING_ROW_THRESHOLD,
+  // the component uses the direct download href instead of streaming export.
+  const appRoot = '/superset';
+  applicationRootMock.mockReturnValue(appRoot);
+
+  // Create a query with rows BELOW the threshold
+  // Create a query with rows BELOW the threshold
+  const smallQuery = {
+    ...queries[0],
+    rows: 500,
+    // Below the 1000 threshold
+    limitingFactor: 'NOT_LIMITED',
+  };
+  const { getByTestId } = setup(
+    mockedProps,
+    mockStore({
+      ...initialState,
+      user: {
+        ...user,
+        roles: {
+          sql_lab: [['can_export_csv', 'SQLLab']],
+        },
+      },
+      sqlLab: {
+        ...initialState.sqlLab,
+        queries: {
+          [smallQuery.id]: smallQuery,
+        },
+      },
+      common: {
+        conf: {
+          CSV_STREAMING_ROW_THRESHOLD: 1000,
+        },
+      },
+    }),
+  );
+  await waitFor(() => {
+    expect(getByTestId('export-csv-button')).toBeInTheDocument();
+  });
+  const exportButton = getByTestId('export-csv-button');
+
+  // Non-streaming export should have href attribute with prefixed URL
+  // Non-streaming export should have href attribute with prefixed URL
+  expect(exportButton).toHaveAttribute(
+    'href',
+    expect.stringMatching(new RegExp(`^${appRoot}/api/v1/sqllab/export/`)),
+  );
+
+  // Click should NOT trigger startExport for non-streaming
+  // Click should NOT trigger startExport for non-streaming
+  fireEvent.click(exportButton);
+  expect(mockStartExport).not.toHaveBeenCalled();
+  fetchMock.clearHistory();
+  cleanupExtensions();
+  // Wait for any pending effects to complete
+  // Wait for any pending effects to complete
+  await new Promise(resolve => setTimeout(resolve, 0));
+});
+test('ResultSet > should show CSV button with granular can_export_data permission when flag is ON', async () => {
+  applicationRootMock.mockReturnValue('');
+  mockStartExport.mockClear();
+  mockIsFeatureEnabled.mockImplementation(
+    (flag: FeatureFlag) => flag === FeatureFlag.GranularExportControls,
+  );
+  const { queryByTestId } = setup(
+    mockedProps,
+    mockStore({
+      ...initialState,
+      user: {
+        ...user,
+        roles: {
+          sql_lab: [['can_export_data', 'Superset']],
+        },
+      },
+      sqlLab: {
+        ...initialState.sqlLab,
+        queries: {
+          [queries[0].id]: queries[0],
+        },
+      },
+    }),
+  );
+  const csvButton = queryByTestId('export-csv-button');
+  expect(csvButton).toBeInTheDocument();
+  expect(csvButton).toBeEnabled();
+  mockIsFeatureEnabled.mockReset();
+  fetchMock.clearHistory();
+  cleanupExtensions();
+  // Wait for any pending effects to complete
+  // Wait for any pending effects to complete
+  await new Promise(resolve => setTimeout(resolve, 0));
+});
+test('ResultSet > should disable CSV button when granular flag is ON and user lacks can_export_data', async () => {
+  applicationRootMock.mockReturnValue('');
+  mockStartExport.mockClear();
+  mockIsFeatureEnabled.mockImplementation(
+    (flag: FeatureFlag) => flag === FeatureFlag.GranularExportControls,
+  );
+  const { queryByTestId } = setup(
+    mockedProps,
+    mockStore({
+      ...initialState,
+      user: {
+        ...user,
+        roles: {
+          sql_lab: [],
+        },
+      },
+      sqlLab: {
+        ...initialState.sqlLab,
+        queries: {
+          [queries[0].id]: queries[0],
+        },
+      },
+    }),
+  );
+  const csvButton = queryByTestId('export-csv-button');
+  expect(csvButton).toBeInTheDocument();
+  expect(csvButton).toBeDisabled();
+  mockIsFeatureEnabled.mockReset();
+  fetchMock.clearHistory();
+  cleanupExtensions();
+  // Wait for any pending effects to complete
+  // Wait for any pending effects to complete
+  await new Promise(resolve => setTimeout(resolve, 0));
+});
+test('ResultSet > should show clipboard button with granular can_copy_clipboard permission when flag is ON', async () => {
+  applicationRootMock.mockReturnValue('');
+  mockStartExport.mockClear();
+  mockIsFeatureEnabled.mockImplementation(
+    (flag: FeatureFlag) => flag === FeatureFlag.GranularExportControls,
+  );
+  const { queryByTestId } = setup(
+    mockedProps,
+    mockStore({
+      ...initialState,
+      user: {
+        ...user,
+        roles: {
+          sql_lab: [['can_copy_clipboard', 'Superset']],
+        },
+      },
+      sqlLab: {
+        ...initialState.sqlLab,
+        queries: {
+          [queries[0].id]: queries[0],
+        },
+      },
+    }),
+  );
+  const clipboardButton = queryByTestId('copy-to-clipboard-button');
+  expect(clipboardButton).toBeInTheDocument();
+  expect(clipboardButton).toBeEnabled();
+  mockIsFeatureEnabled.mockReset();
+  fetchMock.clearHistory();
+  cleanupExtensions();
+  // Wait for any pending effects to complete
+  // Wait for any pending effects to complete
+  await new Promise(resolve => setTimeout(resolve, 0));
+});
+test('ResultSet > should disable clipboard button when granular flag is ON and user lacks can_copy_clipboard', async () => {
+  applicationRootMock.mockReturnValue('');
+  mockStartExport.mockClear();
+  mockIsFeatureEnabled.mockImplementation(
+    (flag: FeatureFlag) => flag === FeatureFlag.GranularExportControls,
+  );
+  const { queryByTestId } = setup(
+    mockedProps,
+    mockStore({
+      ...initialState,
+      user: {
+        ...user,
+        roles: {
+          sql_lab: [['can_export_data', 'Superset']],
+        },
+      },
+      sqlLab: {
+        ...initialState.sqlLab,
+        queries: {
+          [queries[0].id]: queries[0],
+        },
+      },
+    }),
+  );
+  const clipboardButton = queryByTestId('copy-to-clipboard-button');
+  expect(clipboardButton).toBeInTheDocument();
+  expect(clipboardButton).toBeDisabled();
+  mockIsFeatureEnabled.mockReset();
+  fetchMock.clearHistory();
+  cleanupExtensions();
+  // Wait for any pending effects to complete
+  // Wait for any pending effects to complete
+  await new Promise(resolve => setTimeout(resolve, 0));
+});
+test('ResultSet > should use legacy can_export_csv for both CSV and clipboard when granular flag is OFF', async () => {
+  applicationRootMock.mockReturnValue('');
+  mockStartExport.mockClear();
+  mockIsFeatureEnabled.mockReturnValue(false);
+  const { queryByTestId } = setup(
+    mockedProps,
+    mockStore({
+      ...initialState,
+      user: {
+        ...user,
+        roles: {
+          sql_lab: [['can_export_csv', 'SQLLab']],
+        },
+      },
+      sqlLab: {
+        ...initialState.sqlLab,
+        queries: {
+          [queries[0].id]: queries[0],
+        },
+      },
+    }),
+  );
+  const csvButton = queryByTestId('export-csv-button');
+  const clipboardButton = queryByTestId('copy-to-clipboard-button');
+  expect(csvButton).toBeInTheDocument();
+  expect(csvButton).toBeEnabled();
+  expect(clipboardButton).toBeInTheDocument();
+  expect(clipboardButton).toBeEnabled();
+  mockIsFeatureEnabled.mockReset();
+  fetchMock.clearHistory();
+  cleanupExtensions();
+  // Wait for any pending effects to complete
+  // Wait for any pending effects to complete
+  await new Promise(resolve => setTimeout(resolve, 0));
+});
+test('ResultSet > disabled CSV button should show permission tooltip when granular flag is ON', async () => {
+  applicationRootMock.mockReturnValue('');
+  mockStartExport.mockClear();
+  mockIsFeatureEnabled.mockImplementation(
+    (flag: FeatureFlag) => flag === FeatureFlag.GranularExportControls,
+  );
+  const { getByTestId } = setup(
+    mockedProps,
+    mockStore({
+      ...initialState,
+      user: {
+        ...user,
+        roles: {
+          sql_lab: [['can_copy_clipboard', 'Superset']],
+        },
+      },
+      sqlLab: {
+        ...initialState.sqlLab,
+        queries: {
+          [queries[0].id]: queries[0],
+        },
+      },
+    }),
+  );
+  const csvButton = getByTestId('export-csv-button');
+  expect(csvButton).toBeDisabled();
+  fireEvent.mouseOver(csvButton.parentElement ?? csvButton);
+  await waitFor(() => {
+    expect(
+      screen.getByText("You don't have permission to export data"),
+    ).toBeInTheDocument();
+  });
+  mockIsFeatureEnabled.mockReset();
+  fetchMock.clearHistory();
+  cleanupExtensions();
+  // Wait for any pending effects to complete
+  // Wait for any pending effects to complete
+  await new Promise(resolve => setTimeout(resolve, 0));
+});
+test('ResultSet > disabled clipboard button should show permission tooltip when granular flag is ON', async () => {
+  applicationRootMock.mockReturnValue('');
+  mockStartExport.mockClear();
+  mockIsFeatureEnabled.mockImplementation(
+    (flag: FeatureFlag) => flag === FeatureFlag.GranularExportControls,
+  );
+  const { getByTestId } = setup(
+    mockedProps,
+    mockStore({
+      ...initialState,
+      user: {
+        ...user,
+        roles: {
+          sql_lab: [['can_export_data', 'Superset']],
+        },
+      },
+      sqlLab: {
+        ...initialState.sqlLab,
+        queries: {
+          [queries[0].id]: queries[0],
+        },
+      },
+    }),
+  );
+  const clipboardButton = getByTestId('copy-to-clipboard-button');
+  expect(clipboardButton).toBeDisabled();
+  fireEvent.mouseOver(clipboardButton.parentElement ?? clipboardButton);
+  await waitFor(() => {
+    expect(
+      screen.getByText("You don't have permission to copy to clipboard"),
+    ).toBeInTheDocument();
+  });
+  mockIsFeatureEnabled.mockReset();
+  fetchMock.clearHistory();
+  cleanupExtensions();
+  // Wait for any pending effects to complete
+  // Wait for any pending effects to complete
+  await new Promise(resolve => setTimeout(resolve, 0));
+});
+test('ResultSet > renders contributed toolbar action in results slot', async () => {
+  applicationRootMock.mockReturnValue('');
+  mockStartExport.mockClear();
+  registerToolbarAction(
+    ViewLocations.sqllab.results,
+    'test-results-action',
+    'Results Action',
+    jest.fn(),
+  );
+  const { getByTestId } = setup(
+    mockedProps,
+    mockStore({
+      ...initialState,
+      user,
+      sqlLab: {
+        ...initialState.sqlLab,
+        queries: {
+          [queries[0].id]: queries[0],
+        },
+      },
+    }),
+  );
+  await waitFor(() => {
+    expect(getByTestId('table-container')).toBeInTheDocument();
+  });
+  expect(
+    screen.getByRole('button', {
+      name: 'Results Action',
+    }),
+  ).toBeInTheDocument();
+  fetchMock.clearHistory();
+  cleanupExtensions();
+  // Wait for any pending effects to complete
+  // Wait for any pending effects to complete
+  await new Promise(resolve => setTimeout(resolve, 0));
 });

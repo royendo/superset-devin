@@ -25,23 +25,27 @@ jest.mock('react-router-dom', () => ({
   useHistory: () => ({
     push: mockHistoryPush,
   }),
-  useParams: () => ({ datasetId: undefined }),
+  useParams: () => ({
+    datasetId: undefined,
+  }),
 }));
-
-// eslint-disable-next-line no-restricted-globals -- TODO: Migrate from describe blocks
-describe('AddDataset', () => {
-  test('renders a blank state AddDataset', async () => {
-    render(<AddDataset />, { useRedux: true, useRouter: true });
-
-    const blankeStateImgs = screen.getAllByRole('img', { name: /empty/i });
-
-    // Header
-    expect(await screen.findByText(/new dataset/i)).toBeVisible();
-    // Left panel
-    expect(blankeStateImgs[0]).toBeVisible();
-    // Footer
-    expect(screen.getByText(/Cancel/i)).toBeVisible();
-
-    expect(blankeStateImgs.length).toBe(1);
+test('AddDataset > renders a blank state AddDataset', async () => {
+  render(<AddDataset />, {
+    useRedux: true,
+    useRouter: true,
   });
+  const blankeStateImgs = screen.getAllByRole('img', {
+    name: /empty/i,
+  });
+
+  // Header
+  // Header
+  expect(await screen.findByText(/new dataset/i)).toBeVisible();
+  // Left panel
+  // Left panel
+  expect(blankeStateImgs[0]).toBeVisible();
+  // Footer
+  // Footer
+  expect(screen.getByText(/Cancel/i)).toBeVisible();
+  expect(blankeStateImgs.length).toBe(1);
 });

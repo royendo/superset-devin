@@ -34,54 +34,67 @@ import UsersList from './index';
 
 const mockStore = configureStore([thunk]);
 const store = mockStore({});
-
 const rolesEndpoint = 'glob:*/security/roles/?*';
 const usersEndpoint = 'glob:*/security/users/?*';
 const groupsEndpoint = 'glob:*/security/groups/*';
-
-const mockRoles = Array.from({ length: 3 }, (_, i) => ({
-  id: i,
-  name: `role ${i}`,
-  user_ids: [i, i + 1],
-  permission_ids: [i, i + 1, i + 2],
-}));
-
-const mockUsers = Array.from({ length: 5 }, (_, i) => ({
-  active: true,
-  changed_by: { id: 1 },
-  changed_on: new Date(2025, 2, 25, 11, 4, 32 + i).toISOString(),
-  created_by: { id: 1 },
-  created_on: new Date(2025, 2, 25, 11, 4, 32 + i).toISOString(),
-  email: `user${i}@example.com`,
-  fail_login_count: null,
-  first_name: `User${i}`,
-  id: i + 1,
-  last_login: null,
-  last_name: `Test${i}`,
-  login_count: null,
-  roles: [{ id: i % 3, name: `role ${i % 3}` }],
-  username: `user${i}`,
-}));
-
+const mockRoles = Array.from(
+  {
+    length: 3,
+  },
+  (_, i) => ({
+    id: i,
+    name: `role ${i}`,
+    user_ids: [i, i + 1],
+    permission_ids: [i, i + 1, i + 2],
+  }),
+);
+const mockUsers = Array.from(
+  {
+    length: 5,
+  },
+  (_, i) => ({
+    active: true,
+    changed_by: {
+      id: 1,
+    },
+    changed_on: new Date(2025, 2, 25, 11, 4, 32 + i).toISOString(),
+    created_by: {
+      id: 1,
+    },
+    created_on: new Date(2025, 2, 25, 11, 4, 32 + i).toISOString(),
+    email: `user${i}@example.com`,
+    fail_login_count: null,
+    first_name: `User${i}`,
+    id: i + 1,
+    last_login: null,
+    last_name: `Test${i}`,
+    login_count: null,
+    roles: [
+      {
+        id: i % 3,
+        name: `role ${i % 3}`,
+      },
+    ],
+    username: `user${i}`,
+  }),
+);
 fetchMock.get(usersEndpoint, {
   ids: [2, 0, 1, 3, 4],
   result: mockUsers,
   count: 5,
 });
-
 fetchMock.get(rolesEndpoint, {
   ids: [2, 0, 1],
   result: mockRoles,
   count: 3,
 });
-
-fetchMock.get(groupsEndpoint, { result: [] });
-
+fetchMock.get(groupsEndpoint, {
+  result: [],
+});
 jest.mock('src/dashboard/util/permissionUtils', () => ({
   ...jest.requireActual('src/dashboard/util/permissionUtils'),
   isUserAdmin: jest.fn(() => true),
 }));
-
 const mockUser = {
   userId: 1,
   firstName: 'Admin',
@@ -93,105 +106,97 @@ const mockUser = {
     },
   ],
 };
-
-// eslint-disable-next-line no-restricted-globals -- TODO: Migrate from describe blocks
-describe('UsersList', () => {
-  async function renderAndWait() {
-    const mounted = act(async () => {
-      const mockedProps = {};
-      render(
-        <MemoryRouter>
-          <QueryParamProvider adapter={ReactRouter5Adapter}>
-            <UsersList user={mockUser} {...mockedProps} />
-          </QueryParamProvider>
-        </MemoryRouter>,
-        { useRedux: true, store },
-      );
-    });
-    return mounted;
-  }
-  beforeEach(() => {
-    fetchMock.clearHistory();
+async function renderAndWait() {
+  const mounted = act(async () => {
+    const mockedProps = {};
+    render(
+      <MemoryRouter>
+        <QueryParamProvider adapter={ReactRouter5Adapter}>
+          <UsersList user={mockUser} {...mockedProps} />
+        </QueryParamProvider>
+      </MemoryRouter>,
+      {
+        useRedux: true,
+        store,
+      },
+    );
   });
-
-  test('renders', async () => {
-    await renderAndWait();
-    expect(await screen.findByText('List Users')).toBeInTheDocument();
+  return mounted;
+}
+test('UsersList > renders', async () => {
+  fetchMock.clearHistory();
+  await renderAndWait();
+  expect(await screen.findByText('List Users')).toBeInTheDocument();
+});
+test('UsersList > fetches users on load', async () => {
+  fetchMock.clearHistory();
+  await renderAndWait();
+  await waitFor(() => {
+    const calls = fetchMock.callHistory.calls(usersEndpoint);
+    expect(calls.length).toBeGreaterThan(0);
   });
-
-  test('fetches users on load', async () => {
-    await renderAndWait();
-    await waitFor(() => {
-      const calls = fetchMock.callHistory.calls(usersEndpoint);
-      expect(calls.length).toBeGreaterThan(0);
-    });
+});
+test('UsersList > fetches roles on load', async () => {
+  fetchMock.clearHistory();
+  await renderAndWait();
+  await waitFor(() => {
+    const calls = fetchMock.callHistory.calls(rolesEndpoint);
+    expect(calls.length).toBeGreaterThan(0);
   });
+});
+test('UsersList > renders filters options', async () => {
+  fetchMock.clearHistory();
+  await renderAndWait();
 
-  test('fetches roles on load', async () => {
-    await renderAndWait();
-    await waitFor(() => {
-      const calls = fetchMock.callHistory.calls(rolesEndpoint);
-      expect(calls.length).toBeGreaterThan(0);
-    });
-  });
+  // The compact filter UI shows: only the first search filter as an input,
+  // and select/datetime filters as pill buttons. Only "First name" search
+  // renders (subsequent search filters are hidden — one search box per page).
+  // The compact filter UI shows: only the first search filter as an input,
+  // and select/datetime filters as pill buttons. Only "First name" search
+  // renders (subsequent search filters are hidden — one search box per page).
+  expect(screen.getByTestId('filters-search')).toBeInTheDocument();
 
-  test('renders filters options', async () => {
-    await renderAndWait();
-
-    // The compact filter UI shows: only the first search filter as an input,
-    // and select/datetime filters as pill buttons. Only "First name" search
-    // renders (subsequent search filters are hidden — one search box per page).
-    expect(screen.getByTestId('filters-search')).toBeInTheDocument();
-
-    // Select and datetime filters render as compact pill buttons
-    const pills = screen.getAllByTestId('compact-filter-pill');
-    const pillLabels = pills.map(p => p.textContent ?? '');
-    expect(pillLabels.some(l => /roles/i.test(l))).toBe(true);
-    expect(pillLabels.some(l => /is active\?/i.test(l))).toBe(true);
-  });
-
-  test('renders correct list columns', async () => {
-    await renderAndWait();
-
-    const table = screen.getByRole('table');
-    expect(table).toBeInTheDocument();
-
-    const fnameColumn = await within(table).findByTitle('First name');
-    const lnameColumn = await within(table).findByTitle('Last name');
-    const usernameColumn = await within(table).findByTitle('Username');
-    const emailColumn = await within(table).findByTitle('Email');
-    const rolesColumn = await within(table).findByTitle('Roles');
-    const actionsColumn = await within(table).findByTitle('Actions');
-    const activeColumn = await within(table).findByTitle('Is active?');
-
-    expect(fnameColumn).toBeInTheDocument();
-    expect(lnameColumn).toBeInTheDocument();
-    expect(usernameColumn).toBeInTheDocument();
-    expect(emailColumn).toBeInTheDocument();
-    expect(rolesColumn).toBeInTheDocument();
-    expect(activeColumn).toBeInTheDocument();
-    expect(actionsColumn).toBeInTheDocument();
-  });
-
-  test('opens add modal when Add User button is clicked', async () => {
-    await renderAndWait();
-
-    const addButton = screen.getByTestId('add-user-button');
-    fireEvent.click(addButton);
-
-    expect(screen.queryByTestId('Add User-modal')).toBeInTheDocument();
-  });
-
-  test('open edit modal when edit button is clicked', async () => {
-    await renderAndWait();
-
-    const table = screen.getByRole('table');
-    expect(table).toBeInTheDocument();
-    const editAction = within(table).queryAllByTestId(
-      'user-list-edit-action',
-    )[0];
-    expect(editAction).toBeInTheDocument();
-    fireEvent.click(editAction);
-    expect(screen.queryByTestId('Edit User-modal')).toBeInTheDocument();
-  });
+  // Select and datetime filters render as compact pill buttons
+  // Select and datetime filters render as compact pill buttons
+  const pills = screen.getAllByTestId('compact-filter-pill');
+  const pillLabels = pills.map(p => p.textContent ?? '');
+  expect(pillLabels.some(l => /roles/i.test(l))).toBe(true);
+  expect(pillLabels.some(l => /is active\?/i.test(l))).toBe(true);
+});
+test('UsersList > renders correct list columns', async () => {
+  fetchMock.clearHistory();
+  await renderAndWait();
+  const table = screen.getByRole('table');
+  expect(table).toBeInTheDocument();
+  const fnameColumn = await within(table).findByTitle('First name');
+  const lnameColumn = await within(table).findByTitle('Last name');
+  const usernameColumn = await within(table).findByTitle('Username');
+  const emailColumn = await within(table).findByTitle('Email');
+  const rolesColumn = await within(table).findByTitle('Roles');
+  const actionsColumn = await within(table).findByTitle('Actions');
+  const activeColumn = await within(table).findByTitle('Is active?');
+  expect(fnameColumn).toBeInTheDocument();
+  expect(lnameColumn).toBeInTheDocument();
+  expect(usernameColumn).toBeInTheDocument();
+  expect(emailColumn).toBeInTheDocument();
+  expect(rolesColumn).toBeInTheDocument();
+  expect(activeColumn).toBeInTheDocument();
+  expect(actionsColumn).toBeInTheDocument();
+});
+test('UsersList > opens add modal when Add User button is clicked', async () => {
+  fetchMock.clearHistory();
+  await renderAndWait();
+  const addButton = screen.getByTestId('add-user-button');
+  fireEvent.click(addButton);
+  expect(screen.queryByTestId('Add User-modal')).toBeInTheDocument();
+});
+test('UsersList > open edit modal when edit button is clicked', async () => {
+  fetchMock.clearHistory();
+  await renderAndWait();
+  const table = screen.getByRole('table');
+  expect(table).toBeInTheDocument();
+  const editAction = within(table).queryAllByTestId('user-list-edit-action')[0];
+  expect(editAction).toBeInTheDocument();
+  fireEvent.click(editAction);
+  expect(screen.queryByTestId('Edit User-modal')).toBeInTheDocument();
 });

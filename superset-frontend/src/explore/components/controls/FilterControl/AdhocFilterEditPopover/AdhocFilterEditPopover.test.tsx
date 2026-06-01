@@ -32,13 +32,11 @@ const simpleAdhocFilter = new AdhocFilter({
   comparator: '10',
   clause: Clauses.Where,
 });
-
 const sqlAdhocFilter = new AdhocFilter({
   expressionType: ExpressionTypes.Sql,
   sqlExpression: 'value > 10',
   clause: Clauses.Where,
 });
-
 const faultyAdhocFilter = new AdhocFilter({
   // Use undefined for faulty expressionType to trigger error state
   expressionType: undefined,
@@ -47,21 +45,32 @@ const faultyAdhocFilter = new AdhocFilter({
   comparator: '10',
   clause: Clauses.Where,
 });
-
 const sumValueAdhocMetric = new AdhocMetric({
   expressionType: ExpressionTypes.Simple,
-  column: { type: 'VARCHAR(255)', column_name: 'source' },
+  column: {
+    type: 'VARCHAR(255)',
+    column_name: 'source',
+  },
   aggregate: AGGREGATES.SUM,
 });
-
 const options = [
-  { type: 'VARCHAR(255)', column_name: 'source' },
-  { type: 'VARCHAR(255)', column_name: 'target' },
-  { type: 'DOUBLE', column_name: 'value' },
-  { saved_metric_name: 'my_custom_metric' },
+  {
+    type: 'VARCHAR(255)',
+    column_name: 'source',
+  },
+  {
+    type: 'VARCHAR(255)',
+    column_name: 'target',
+  },
+  {
+    type: 'DOUBLE',
+    column_name: 'value',
+  },
+  {
+    saved_metric_name: 'my_custom_metric',
+  },
   sumValueAdhocMetric,
 ];
-
 const defaultProps = {
   adhocFilter: simpleAdhocFilter,
   onChange: jest.fn(),
@@ -85,120 +94,143 @@ const renderPopover = (props: Partial<typeof defaultProps> = {}) =>
       useRedux: true, // Add Redux provider for context
     },
   );
-
-// eslint-disable-next-line no-restricted-globals -- TODO: Migrate from describe blocks
-describe('AdhocFilterEditPopover', () => {
-  test('renders simple tab content by default', () => {
-    renderPopover();
-
-    expect(screen.getByRole('tablist')).toBeInTheDocument();
-    expect(screen.getAllByRole('tab')).toHaveLength(2);
-    // Fix: Update button count to match actual buttons (Close, Save, Resize)
-    expect(screen.getAllByRole('button')).toHaveLength(3);
-    expect(screen.getByText('Simple')).toBeInTheDocument();
+test('AdhocFilterEditPopover > renders simple tab content by default', () => {
+  renderPopover();
+  expect(screen.getByRole('tablist')).toBeInTheDocument();
+  expect(screen.getAllByRole('tab')).toHaveLength(2);
+  // Fix: Update button count to match actual buttons (Close, Save, Resize)
+  // Fix: Update button count to match actual buttons (Close, Save, Resize)
+  expect(screen.getAllByRole('button')).toHaveLength(3);
+  expect(screen.getByText('Simple')).toBeInTheDocument();
+});
+test('AdhocFilterEditPopover > renders sql tab content when the adhoc filter expressionType is sql', () => {
+  renderPopover({
+    adhocFilter: sqlAdhocFilter,
+  });
+  expect(screen.getByRole('tablist')).toBeInTheDocument();
+  expect(screen.getByText('Custom SQL')).toBeInTheDocument();
+  expect(
+    screen.getByRole('tab', {
+      name: /custom sql/i,
+    }),
+  ).toHaveAttribute('aria-selected', 'true');
+});
+test('AdhocFilterEditPopover > renders error message when filter is faulty', () => {
+  renderPopover({
+    adhocFilter: faultyAdhocFilter,
+  });
+  expect(screen.getByRole('tablist')).toBeInTheDocument();
+  expect(screen.getAllByRole('tab')).toHaveLength(2);
+  // Error message is not present in the DOM, let's check for error state instead
+  // Error message is not present in the DOM, let's check for error state instead
+  expect(
+    screen.getByTestId('adhoc-filter-edit-popover-save-button'),
+  ).toBeDisabled();
+});
+/* oxlint-disable-next-line jest/no-disabled-tests */
+test.skip('AdhocFilterEditPopover > updates the filter when changes are made', async () => {
+  const onChange = jest.fn();
+  renderPopover({
+    onChange,
+    adhocFilter: sqlAdhocFilter,
   });
 
-  test('renders sql tab content when the adhoc filter expressionType is sql', () => {
-    renderPopover({ adhocFilter: sqlAdhocFilter });
+  // Switch to SQL tab
+  // Switch to SQL tab
+  await userEvent.click(
+    screen.getByRole('tab', {
+      name: /custom sql/i,
+    }),
+  );
 
-    expect(screen.getByRole('tablist')).toBeInTheDocument();
-    expect(screen.getByText('Custom SQL')).toBeInTheDocument();
-    expect(screen.getByRole('tab', { name: /custom sql/i })).toHaveAttribute(
-      'aria-selected',
-      'true',
-    );
+  // Find and update the SQL editor
+  // Find and update the SQL editor
+  const sqlInput = screen.getByTestId('sql-input');
+  fireEvent.change(sqlInput, {
+    target: {
+      value: 'COUNT(*) > 0',
+    },
   });
 
-  test('renders error message when filter is faulty', () => {
-    renderPopover({ adhocFilter: faultyAdhocFilter });
-
-    expect(screen.getByRole('tablist')).toBeInTheDocument();
-    expect(screen.getAllByRole('tab')).toHaveLength(2);
-    // Error message is not present in the DOM, let's check for error state instead
-    expect(
-      screen.getByTestId('adhoc-filter-edit-popover-save-button'),
-    ).toBeDisabled();
+  // Wait for validation to complete
+  // Wait for validation to complete
+  await screen.findByRole('button', {
+    name: /save/i,
   });
 
-  /* oxlint-disable-next-line jest/no-disabled-tests */
-  test.skip('updates the filter when changes are made', async () => {
-    const onChange = jest.fn();
-    renderPopover({
-      onChange,
-      adhocFilter: sqlAdhocFilter,
-    });
-
-    // Switch to SQL tab
-    await userEvent.click(screen.getByRole('tab', { name: /custom sql/i }));
-
-    // Find and update the SQL editor
-    const sqlInput = screen.getByTestId('sql-input');
-    fireEvent.change(sqlInput, { target: { value: 'COUNT(*) > 0' } });
-
-    // Wait for validation to complete
-    await screen.findByRole('button', { name: /save/i });
-
-    // Click save button
-    const saveButton = screen.getByRole('button', { name: /save/i });
-    await userEvent.click(saveButton);
-
-    expect(onChange).toHaveBeenCalledWith(
-      expect.objectContaining({
-        sqlExpression: 'COUNT(*) > 0',
-        expressionType: ExpressionTypes.Sql,
-        clause: Clauses.Where,
-      }),
-    );
+  // Click save button
+  // Click save button
+  const saveButton = screen.getByRole('button', {
+    name: /save/i,
+  });
+  await userEvent.click(saveButton);
+  expect(onChange).toHaveBeenCalledWith(
+    expect.objectContaining({
+      sqlExpression: 'COUNT(*) > 0',
+      expressionType: ExpressionTypes.Sql,
+      clause: Clauses.Where,
+    }),
+  );
+});
+test('AdhocFilterEditPopover > enables save button when valid changes are made', async () => {
+  renderPopover({
+    adhocFilter: simpleAdhocFilter,
   });
 
-  test('enables save button when valid changes are made', async () => {
-    renderPopover({ adhocFilter: simpleAdhocFilter });
+  // Find the subject select by its test id
+  // Find the subject select by its test id
+  const subjectSelect = screen.getByTestId('select-element');
+  await userEvent.click(subjectSelect);
 
-    // Find the subject select by its test id
-    const subjectSelect = screen.getByTestId('select-element');
-    await userEvent.click(subjectSelect);
+  // Select a value from the dropdown
+  // Select a value from the dropdown
+  const valueOption = screen.getByText('value');
+  await userEvent.click(valueOption);
 
-    // Select a value from the dropdown
-    const valueOption = screen.getByText('value');
-    await userEvent.click(valueOption);
-
-    // Find and update the value input
-    const valueInput = screen.getByTestId('adhoc-filter-simple-value');
-    await userEvent.clear(valueInput);
-    await userEvent.type(valueInput, '100');
-
-    const saveButton = screen.getByRole('button', { name: /save/i });
-    expect(saveButton).toBeEnabled();
+  // Find and update the value input
+  // Find and update the value input
+  const valueInput = screen.getByTestId('adhoc-filter-simple-value');
+  await userEvent.clear(valueInput);
+  await userEvent.type(valueInput, '100');
+  const saveButton = screen.getByRole('button', {
+    name: /save/i,
+  });
+  expect(saveButton).toBeEnabled();
+});
+test('AdhocFilterEditPopover > disables save button when filter is invalid', () => {
+  renderPopover({
+    adhocFilter: faultyAdhocFilter,
+  });
+  const saveButton = screen.getByTestId(
+    'adhoc-filter-edit-popover-save-button',
+  );
+  expect(saveButton).toBeDisabled();
+});
+test('AdhocFilterEditPopover > initiates resize when resize handle is dragged', async () => {
+  const onResize = jest.fn();
+  renderPopover({
+    onResize,
+  });
+  const resizeHandle = screen.getByLabelText(/resize/i);
+  fireEvent.mouseDown(resizeHandle);
+  fireEvent.mouseMove(document, {
+    clientX: 100,
+    clientY: 100,
+  });
+  fireEvent.mouseUp(document);
+  expect(onResize).toHaveBeenCalled();
+});
+test('AdhocFilterEditPopover > closes popover when close button is clicked', async () => {
+  const onClose = jest.fn();
+  renderPopover({
+    onClose,
   });
 
-  test('disables save button when filter is invalid', () => {
-    renderPopover({ adhocFilter: faultyAdhocFilter });
-
-    const saveButton = screen.getByTestId(
-      'adhoc-filter-edit-popover-save-button',
-    );
-    expect(saveButton).toBeDisabled();
+  // Use more specific selector to avoid ambiguity
+  // Use more specific selector to avoid ambiguity
+  const closeButton = screen.getByRole('button', {
+    name: /^close$/i,
   });
-
-  test('initiates resize when resize handle is dragged', async () => {
-    const onResize = jest.fn();
-    renderPopover({ onResize });
-
-    const resizeHandle = screen.getByLabelText(/resize/i);
-    fireEvent.mouseDown(resizeHandle);
-    fireEvent.mouseMove(document, { clientX: 100, clientY: 100 });
-    fireEvent.mouseUp(document);
-
-    expect(onResize).toHaveBeenCalled();
-  });
-
-  test('closes popover when close button is clicked', async () => {
-    const onClose = jest.fn();
-    renderPopover({ onClose });
-
-    // Use more specific selector to avoid ambiguity
-    const closeButton = screen.getByRole('button', { name: /^close$/i });
-    await userEvent.click(closeButton);
-    expect(onClose).toHaveBeenCalled();
-  });
+  await userEvent.click(closeButton);
+  expect(onClose).toHaveBeenCalled();
 });

@@ -22,23 +22,13 @@ import {
   LocalStorageKeys,
 } from 'src/utils/localStorageHelpers';
 
-// eslint-disable-next-line no-restricted-globals -- TODO: Migrate from describe blocks
-describe('localStorageHelpers', () => {
-  beforeEach(() => {
-    localStorage.clear();
-  });
-
-  afterAll(() => {
-    localStorage.clear();
-  });
-
-  test('gets a value that was set', () => {
-    setItem(LocalStorageKeys.IsDatapanelOpen, false);
-
-    expect(getItem(LocalStorageKeys.IsDatapanelOpen, true)).toBe(false);
-  });
-
-  test('returns the default value for an unset value', () => {
-    expect(getItem(LocalStorageKeys.IsDatapanelOpen, true)).toBe(true);
-  });
+test('localStorageHelpers > gets a value that was set', () => {
+  localStorage.clear();
+  setItem(LocalStorageKeys.IsDatapanelOpen, false);
+  expect(getItem(LocalStorageKeys.IsDatapanelOpen, true)).toBe(false);
 });
+test('localStorageHelpers > returns the default value for an unset value', () => {
+  localStorage.clear();
+  expect(getItem(LocalStorageKeys.IsDatapanelOpen, true)).toBe(true);
+});
+localStorage.clear();

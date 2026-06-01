@@ -27,22 +27,30 @@ const mockComponent = () => (
   <div data-test="mock-dynamic-component">Test Component</div>
 );
 jest.mock('src/visualizations/presets/dashboardComponents', () => ({
-  get: jest.fn(() => ({ Component: mockComponent })),
+  get: jest.fn(() => ({
+    Component: mockComponent,
+  })),
 }));
 
 // Mock other dependencies
 jest.mock('src/dashboard/components/dnd/DragDroppable', () => ({
   Draggable: jest.fn(({ children, editMode }) => {
-    const mockElement = { tagName: 'DIV', dataset: {} };
-    const mockDragSourceRef = { current: mockElement };
+    const mockElement = {
+      tagName: 'DIV',
+      dataset: {},
+    };
+    const mockDragSourceRef = {
+      current: mockElement,
+    };
     return (
       <div data-test="mock-draggable">
-        {children({ dragSourceRef: editMode ? mockDragSourceRef : null })}
+        {children({
+          dragSourceRef: editMode ? mockDragSourceRef : null,
+        })}
       </div>
     );
   }),
 }));
-
 jest.mock('src/dashboard/components/menu/WithPopoverMenu', () =>
   jest.fn(({ children, menuItems, editMode }) => (
     <div data-test="mock-popover-menu">
@@ -57,17 +65,14 @@ jest.mock('src/dashboard/components/menu/WithPopoverMenu', () =>
     </div>
   )),
 );
-
 jest.mock('src/dashboard/components/resizable/ResizableContainer', () =>
   jest.fn(({ children }) => (
     <div data-test="mock-resizable-container">{children}</div>
   )),
 );
-
 jest.mock('src/dashboard/components/menu/HoverMenu', () =>
   jest.fn(({ children }) => <div data-test="mock-hover-menu">{children}</div>),
 );
-
 jest.mock('src/dashboard/components/DeleteComponentButton', () =>
   jest.fn(({ onDelete }) => (
     <button type="button" data-test="mock-delete-button" onClick={onDelete}>
@@ -75,7 +80,6 @@ jest.mock('src/dashboard/components/DeleteComponentButton', () =>
     </button>
   )),
 );
-
 jest.mock('src/dashboard/components/menu/BackgroundStyleDropdown', () =>
   jest.fn(({ onChange, value }) => (
     <select
@@ -88,7 +92,6 @@ jest.mock('src/dashboard/components/menu/BackgroundStyleDropdown', () =>
     </select>
   )),
 );
-
 const createProps = (overrides = {}) => ({
   component: {
     id: 'DYNAMIC_COMPONENT_1',
@@ -122,209 +125,219 @@ const createProps = (overrides = {}) => ({
   id: 'DYNAMIC_COMPONENT_1',
   ...overrides,
 });
-
 const renderWithRedux = (component: React.ReactElement) =>
   render(component, {
     useRedux: true,
     initialState: {
-      nativeFilters: { filters: {} },
+      nativeFilters: {
+        filters: {},
+      },
       dataMask: {},
     },
   });
-
-// eslint-disable-next-line no-restricted-globals -- TODO: Migrate from describe blocks
-describe('DynamicComponent', () => {
-  beforeEach(() => {
-    jest.clearAllMocks();
+test('DynamicComponent > should render the component with basic structure', () => {
+  jest.clearAllMocks();
+  const props = createProps();
+  renderWithRedux(<DynamicComponent {...props} />);
+  expect(screen.getByTestId('mock-draggable')).toBeInTheDocument();
+  expect(screen.getByTestId('mock-popover-menu')).toBeInTheDocument();
+  expect(screen.getByTestId('mock-resizable-container')).toBeInTheDocument();
+  expect(
+    screen.getByTestId('dashboard-component-chart-holder'),
+  ).toBeInTheDocument();
+  expect(screen.getByTestId('mock-dynamic-component')).toBeInTheDocument();
+});
+test('DynamicComponent > should render with proper CSS classes and data attributes', () => {
+  jest.clearAllMocks();
+  const props = createProps();
+  renderWithRedux(<DynamicComponent {...props} />);
+  const componentElement = screen.getByTestId('dashboard-test-component');
+  expect(componentElement).toHaveClass('dashboard-component');
+  expect(componentElement).toHaveClass('dashboard-test-component');
+  expect(componentElement).toHaveAttribute('id', 'DYNAMIC_COMPONENT_1');
+});
+test('DynamicComponent > should render HoverMenu and DeleteComponentButton in edit mode', () => {
+  jest.clearAllMocks();
+  const props = createProps({
+    editMode: true,
   });
-
-  test('should render the component with basic structure', () => {
-    const props = createProps();
-    renderWithRedux(<DynamicComponent {...props} />);
-
-    expect(screen.getByTestId('mock-draggable')).toBeInTheDocument();
-    expect(screen.getByTestId('mock-popover-menu')).toBeInTheDocument();
-    expect(screen.getByTestId('mock-resizable-container')).toBeInTheDocument();
-    expect(
-      screen.getByTestId('dashboard-component-chart-holder'),
-    ).toBeInTheDocument();
-    expect(screen.getByTestId('mock-dynamic-component')).toBeInTheDocument();
+  renderWithRedux(<DynamicComponent {...props} />);
+  expect(screen.getByTestId('mock-hover-menu')).toBeInTheDocument();
+  expect(screen.getByTestId('mock-delete-button')).toBeInTheDocument();
+});
+test('DynamicComponent > should not render HoverMenu and DeleteComponentButton when not in edit mode', () => {
+  jest.clearAllMocks();
+  const props = createProps({
+    editMode: false,
   });
-
-  test('should render with proper CSS classes and data attributes', () => {
-    const props = createProps();
-    renderWithRedux(<DynamicComponent {...props} />);
-
-    const componentElement = screen.getByTestId('dashboard-test-component');
-    expect(componentElement).toHaveClass('dashboard-component');
-    expect(componentElement).toHaveClass('dashboard-test-component');
-    expect(componentElement).toHaveAttribute('id', 'DYNAMIC_COMPONENT_1');
+  renderWithRedux(<DynamicComponent {...props} />);
+  expect(screen.queryByTestId('mock-hover-menu')).not.toBeInTheDocument();
+  expect(screen.queryByTestId('mock-delete-button')).not.toBeInTheDocument();
+});
+test('DynamicComponent > should call deleteComponent when delete button is clicked', () => {
+  jest.clearAllMocks();
+  const props = createProps({
+    editMode: true,
   });
-
-  test('should render HoverMenu and DeleteComponentButton in edit mode', () => {
-    const props = createProps({ editMode: true });
-    renderWithRedux(<DynamicComponent {...props} />);
-
-    expect(screen.getByTestId('mock-hover-menu')).toBeInTheDocument();
-    expect(screen.getByTestId('mock-delete-button')).toBeInTheDocument();
+  renderWithRedux(<DynamicComponent {...props} />);
+  fireEvent.click(screen.getByTestId('mock-delete-button'));
+  expect(props.deleteComponent).toHaveBeenCalledWith(
+    'DYNAMIC_COMPONENT_1',
+    'ROW_1',
+  );
+});
+test('DynamicComponent > should call updateComponents when background is changed', () => {
+  jest.clearAllMocks();
+  const props = createProps({
+    editMode: true,
   });
-
-  test('should not render HoverMenu and DeleteComponentButton when not in edit mode', () => {
-    const props = createProps({ editMode: false });
-    renderWithRedux(<DynamicComponent {...props} />);
-
-    expect(screen.queryByTestId('mock-hover-menu')).not.toBeInTheDocument();
-    expect(screen.queryByTestId('mock-delete-button')).not.toBeInTheDocument();
+  renderWithRedux(<DynamicComponent {...props} />);
+  const backgroundDropdown = screen.getByTestId('mock-background-dropdown');
+  fireEvent.change(backgroundDropdown, {
+    target: {
+      value: 'BACKGROUND_WHITE',
+    },
   });
-
-  test('should call deleteComponent when delete button is clicked', () => {
-    const props = createProps({ editMode: true });
-    renderWithRedux(<DynamicComponent {...props} />);
-
-    fireEvent.click(screen.getByTestId('mock-delete-button'));
-    expect(props.deleteComponent).toHaveBeenCalledWith(
-      'DYNAMIC_COMPONENT_1',
-      'ROW_1',
-    );
-  });
-
-  test('should call updateComponents when background is changed', () => {
-    const props = createProps({ editMode: true });
-    renderWithRedux(<DynamicComponent {...props} />);
-
-    const backgroundDropdown = screen.getByTestId('mock-background-dropdown');
-    fireEvent.change(backgroundDropdown, {
-      target: { value: 'BACKGROUND_WHITE' },
-    });
-
-    expect(props.updateComponents).toHaveBeenCalledWith({
-      DYNAMIC_COMPONENT_1: {
-        ...props.component,
-        meta: {
-          ...props.component.meta,
-          background: 'BACKGROUND_WHITE',
-        },
+  expect(props.updateComponents).toHaveBeenCalledWith({
+    DYNAMIC_COMPONENT_1: {
+      ...props.component,
+      meta: {
+        ...props.component.meta,
+        background: 'BACKGROUND_WHITE',
       },
-    });
+    },
   });
-
-  test('should calculate width multiple from component meta when parent is not COLUMN_TYPE', () => {
-    const props = createProps({
-      component: {
-        ...createProps().component,
-        meta: { ...createProps().component.meta, width: 8 },
+});
+test('DynamicComponent > should calculate width multiple from component meta when parent is not COLUMN_TYPE', () => {
+  jest.clearAllMocks();
+  const props = createProps({
+    component: {
+      ...createProps().component,
+      meta: {
+        ...createProps().component.meta,
+        width: 8,
       },
-      parentComponent: {
-        ...createProps().parentComponent,
-        type: ROW_TYPE,
+    },
+    parentComponent: {
+      ...createProps().parentComponent,
+      type: ROW_TYPE,
+    },
+  });
+  renderWithRedux(<DynamicComponent {...props} />);
+
+  // Component should render successfully with width from component.meta.width
+  // Component should render successfully with width from component.meta.width
+  expect(screen.getByTestId('mock-resizable-container')).toBeInTheDocument();
+});
+test('DynamicComponent > should calculate width multiple from parent meta when parent is COLUMN_TYPE', () => {
+  jest.clearAllMocks();
+  const props = createProps({
+    parentComponent: {
+      id: 'COLUMN_1',
+      type: COLUMN_TYPE,
+      meta: {
+        width: 6,
       },
-    });
-    renderWithRedux(<DynamicComponent {...props} />);
-
-    // Component should render successfully with width from component.meta.width
-    expect(screen.getByTestId('mock-resizable-container')).toBeInTheDocument();
+    },
   });
+  renderWithRedux(<DynamicComponent {...props} />);
 
-  test('should calculate width multiple from parent meta when parent is COLUMN_TYPE', () => {
-    const props = createProps({
-      parentComponent: {
-        id: 'COLUMN_1',
-        type: COLUMN_TYPE,
-        meta: {
-          width: 6,
-        },
+  // Component should render successfully with width from parentComponent.meta.width
+  // Component should render successfully with width from parentComponent.meta.width
+  expect(screen.getByTestId('mock-resizable-container')).toBeInTheDocument();
+});
+test('DynamicComponent > should use default width when no width is specified', () => {
+  jest.clearAllMocks();
+  const props = createProps({
+    component: {
+      ...createProps().component,
+      meta: {
+        ...createProps().component.meta,
+        width: undefined,
       },
-    });
-    renderWithRedux(<DynamicComponent {...props} />);
-
-    // Component should render successfully with width from parentComponent.meta.width
-    expect(screen.getByTestId('mock-resizable-container')).toBeInTheDocument();
+    },
+    parentComponent: {
+      ...createProps().parentComponent,
+      type: ROW_TYPE,
+      meta: {},
+    },
   });
+  renderWithRedux(<DynamicComponent {...props} />);
 
-  test('should use default width when no width is specified', () => {
-    const props = createProps({
-      component: {
-        ...createProps().component,
-        meta: {
-          ...createProps().component.meta,
-          width: undefined,
-        },
+  // Component should render successfully with default width (GRID_MIN_COLUMN_COUNT)
+  // Component should render successfully with default width (GRID_MIN_COLUMN_COUNT)
+  expect(screen.getByTestId('mock-resizable-container')).toBeInTheDocument();
+});
+test('DynamicComponent > should render background style correctly', () => {
+  jest.clearAllMocks();
+  const props = createProps({
+    editMode: true,
+    // Need edit mode for menu items to render
+    component: {
+      ...createProps().component,
+      meta: {
+        ...createProps().component.meta,
+        background: 'BACKGROUND_WHITE',
       },
-      parentComponent: {
-        ...createProps().parentComponent,
-        type: ROW_TYPE,
-        meta: {},
+    },
+  });
+  renderWithRedux(<DynamicComponent {...props} />);
+
+  // Background dropdown should have the correct value
+  // Background dropdown should have the correct value
+  const backgroundDropdown = screen.getByTestId('mock-background-dropdown');
+  expect(backgroundDropdown).toHaveValue('BACKGROUND_WHITE');
+});
+test('DynamicComponent > should pass dashboard data from Redux store to dynamic component', () => {
+  jest.clearAllMocks();
+  const props = createProps();
+  const initialState = {
+    nativeFilters: {
+      filters: {
+        filter1: {},
       },
-    });
-    renderWithRedux(<DynamicComponent {...props} />);
-
-    // Component should render successfully with default width (GRID_MIN_COLUMN_COUNT)
-    expect(screen.getByTestId('mock-resizable-container')).toBeInTheDocument();
+    },
+    dataMask: {
+      mask1: {},
+    },
+  };
+  render(<DynamicComponent {...props} />, {
+    useRedux: true,
+    initialState,
   });
 
-  test('should render background style correctly', () => {
-    const props = createProps({
-      editMode: true, // Need edit mode for menu items to render
-      component: {
-        ...createProps().component,
-        meta: {
-          ...createProps().component.meta,
-          background: 'BACKGROUND_WHITE',
-        },
-      },
-    });
-    renderWithRedux(<DynamicComponent {...props} />);
+  // Component should render - either the mock component or loading state
+  // Component should render - either the mock component or loading state
+  const container = screen.getByTestId('dashboard-component-chart-holder');
+  expect(container).toBeInTheDocument();
+  // Check that either the component loaded or is loading
+  // Check that either the component loaded or is loading
+  expect(
+    screen.queryByTestId('mock-dynamic-component') ||
+      screen.queryByText('Loading...'),
+  ).toBeTruthy();
+});
+test('DynamicComponent > should handle resize callbacks', () => {
+  jest.clearAllMocks();
+  const props = createProps();
+  renderWithRedux(<DynamicComponent {...props} />);
 
-    // Background dropdown should have the correct value
-    const backgroundDropdown = screen.getByTestId('mock-background-dropdown');
-    expect(backgroundDropdown).toHaveValue('BACKGROUND_WHITE');
-  });
-
-  test('should pass dashboard data from Redux store to dynamic component', () => {
-    const props = createProps();
-    const initialState = {
-      nativeFilters: { filters: { filter1: {} } },
-      dataMask: { mask1: {} },
-    };
-
-    render(<DynamicComponent {...props} />, {
-      useRedux: true,
-      initialState,
-    });
-
-    // Component should render - either the mock component or loading state
-    const container = screen.getByTestId('dashboard-component-chart-holder');
-    expect(container).toBeInTheDocument();
-    // Check that either the component loaded or is loading
-    expect(
-      screen.queryByTestId('mock-dynamic-component') ||
-        screen.queryByText('Loading...'),
-    ).toBeTruthy();
-  });
-
-  test('should handle resize callbacks', () => {
-    const props = createProps();
-    renderWithRedux(<DynamicComponent {...props} />);
-
-    // Resize callbacks should be passed to ResizableContainer
-    expect(screen.getByTestId('mock-resizable-container')).toBeInTheDocument();
-  });
-
-  test('should render with proper data-test attribute based on componentKey', () => {
-    const props = createProps({
-      component: {
-        ...createProps().component,
-        meta: {
-          ...createProps().component.meta,
-          componentKey: 'custom-component',
-        },
+  // Resize callbacks should be passed to ResizableContainer
+  // Resize callbacks should be passed to ResizableContainer
+  expect(screen.getByTestId('mock-resizable-container')).toBeInTheDocument();
+});
+test('DynamicComponent > should render with proper data-test attribute based on componentKey', () => {
+  jest.clearAllMocks();
+  const props = createProps({
+    component: {
+      ...createProps().component,
+      meta: {
+        ...createProps().component.meta,
         componentKey: 'custom-component',
       },
-    });
-    renderWithRedux(<DynamicComponent {...props} />);
-
-    expect(
-      screen.getByTestId('dashboard-custom-component'),
-    ).toBeInTheDocument();
+      componentKey: 'custom-component',
+    },
   });
+  renderWithRedux(<DynamicComponent {...props} />);
+  expect(screen.getByTestId('dashboard-custom-component')).toBeInTheDocument();
 });

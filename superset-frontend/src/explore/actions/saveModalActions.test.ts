@@ -44,15 +44,15 @@ const vizType = 'sample_viz_type';
 const datasourceId = 22;
 const datasourceType = DatasourceType.Table;
 const dashboards = [12, 13];
-const queryContext = { sampleKey: 'sampleValue' };
+const queryContext = {
+  sampleKey: 'sampleValue',
+};
 const owners = [0];
-
 const formData: Partial<QueryFormData> = {
   viz_type: vizType,
   datasource: `${datasourceId}__${datasourceType}`,
   dashboards,
 };
-
 const mockExploreState: Partial<QueryFormData> = {
   explore: {
     can_add: false,
@@ -62,7 +62,9 @@ const mockExploreState: Partial<QueryFormData> = {
     isStarred: false,
     triggerRender: false,
     datasource: `${datasourceId}__${datasourceType}`,
-    verbose_map: { '': '' },
+    verbose_map: {
+      '': '',
+    },
     main_dttm_col: '',
     datasource_name: null,
     description: null,
@@ -84,19 +86,15 @@ const mockExploreState: Partial<QueryFormData> = {
   force: false,
   common: {},
 };
-
 const sliceResponsePayload: Partial<PayloadSlice> = {
   slice_id: sliceId,
   owners: [],
   form_data: formData,
 };
-
 const sampleError = new Error('sampleError');
-
 jest.mock('../exploreUtils', () => ({
   buildV1ChartDataPayload: jest.fn(() => queryContext),
 }));
-
 beforeEach(() => fetchMock.clearHistory().removeRoutes());
 
 /**
@@ -112,7 +110,6 @@ test('updateSlice handles success', async () => {
     dispatchSpy(action);
   };
   const getState = () => mockExploreState;
-
   const slice = await updateSlice(
     {
       slice_id: sliceId,
@@ -148,21 +145,21 @@ test('updateSlice handles success', async () => {
   );
   expect(slice).toEqual(sliceResponsePayload);
 });
-
 test('updateSlice handles failure', async () => {
   fetchMock.put(
     updateSliceEndpoint,
-    { throws: sampleError },
-    { name: updateSliceEndpoint },
+    {
+      throws: sampleError,
+    },
+    {
+      name: updateSliceEndpoint,
+    },
   );
-
   const dispatchSpy = jest.fn();
   const dispatch = (action: any) => {
     dispatchSpy(action);
   };
-
   const getState = () => mockExploreState;
-
   let caughtError;
   try {
     await updateSlice(
@@ -193,7 +190,6 @@ test('updateSlice handles failure', async () => {
   } catch (error) {
     caughtError = error;
   }
-
   expect(caughtError).toEqual(sampleError);
   expect(fetchMock.callHistory.calls(updateSliceEndpoint)).toHaveLength(4);
   expect(dispatchSpy.mock.calls.length).toBe(1);
@@ -223,30 +219,26 @@ test('createSlice handles success', async () => {
   expect(dispatchSpy.mock.calls[1][0].payload.text).toBe(
     'Chart [New chart] has been saved',
   );
-
   expect(slice).toEqual(sliceResponsePayload);
 });
-
 test('createSlice handles failure', async () => {
-  fetchMock.post(createSliceEndpoint, { throws: sampleError });
-
+  fetchMock.post(createSliceEndpoint, {
+    throws: sampleError,
+  });
   const dispatchSpy = jest.fn();
   const dispatch = (action: any) => dispatchSpy(action);
   const getState = () => mockExploreState;
-
   let caughtError: Error | undefined;
   try {
     await createSlice(sliceName, [])(dispatch as Dispatch, getState);
   } catch (error) {
     caughtError = error;
   }
-
   expect(caughtError).toEqual(sampleError);
   expect(fetchMock.callHistory.calls(createSliceEndpoint)).toHaveLength(4);
   expect(dispatchSpy.mock.calls.length).toBe(1);
   expect(dispatchSpy.mock.calls[0][0].type).toBe(SAVE_SLICE_FAILED);
 });
-
 const dashboardName = 'New dashboard';
 const dashboardResponsePayload = {
   id: 14,
@@ -269,12 +261,15 @@ test('createDashboard handles success', async () => {
   expect(dispatch.mock.calls.length).toBe(0);
   expect(dashboard).toEqual(dashboardResponsePayload);
 });
-
 test('createDashboard handles failure', async () => {
   fetchMock.post(
     createDashboardEndpoint,
-    { throws: sampleError },
-    { name: createDashboardEndpoint },
+    {
+      throws: sampleError,
+    },
+    {
+      name: createDashboardEndpoint,
+    },
   );
   const dispatch = jest.fn();
   let caughtError;
@@ -283,13 +278,11 @@ test('createDashboard handles failure', async () => {
   } catch (error) {
     caughtError = error;
   }
-
   expect(caughtError).toEqual(sampleError);
   expect(fetchMock.callHistory.calls(createDashboardEndpoint)).toHaveLength(4);
   expect(dispatch.mock.calls.length).toBe(1);
   expect(dispatch.mock.calls[0][0].type).toBe(SAVE_SLICE_FAILED);
 });
-
 test('updateSlice with add to new dashboard handles success', async () => {
   fetchMock.put(updateSliceEndpoint, sliceResponsePayload, {
     name: updateSliceEndpoint,
@@ -297,7 +290,6 @@ test('updateSlice with add to new dashboard handles success', async () => {
   const dispatchSpy = jest.fn();
   const dispatch = (action: any) => dispatchSpy(action);
   const getState = () => mockExploreState;
-
   const slice = await updateSlice(
     {
       slice_id: sliceId,
@@ -332,7 +324,6 @@ test('updateSlice with add to new dashboard handles success', async () => {
       title: dashboardName,
     },
   )(dispatch as Dispatch<any>, getState);
-
   expect(fetchMock.callHistory.calls(updateSliceEndpoint)).toHaveLength(1);
   expect(dispatchSpy.mock.calls.length).toBe(3);
   expect(dispatchSpy.mock.calls[0][0].type).toBe(SAVE_SLICE_SUCCESS);
@@ -346,10 +337,8 @@ test('updateSlice with add to new dashboard handles success', async () => {
   expect(dispatchSpy.mock.calls[2][0].payload.text).toBe(
     'Dashboard [New dashboard] just got created and chart [New chart] was added to it',
   );
-
   expect(slice).toEqual(sliceResponsePayload);
 });
-
 test('updateSlice with add to existing dashboard handles success', async () => {
   fetchMock.put(updateSliceEndpoint, sliceResponsePayload, {
     name: updateSliceEndpoint,
@@ -391,7 +380,6 @@ test('updateSlice with add to existing dashboard handles success', async () => {
       title: dashboardName,
     },
   )(dispatch as Dispatch<any>, getState);
-
   expect(fetchMock.callHistory.calls(updateSliceEndpoint)).toHaveLength(1);
   expect(dispatchSpy.mock.calls.length).toBe(3);
   expect(dispatchSpy.mock.calls[0][0].type).toBe(SAVE_SLICE_SUCCESS);
@@ -405,13 +393,21 @@ test('updateSlice with add to existing dashboard handles success', async () => {
   expect(dispatchSpy.mock.calls[2][0].payload.text).toBe(
     'Chart [New chart] was added to dashboard [New dashboard]',
   );
-
   expect(slice).toEqual(sliceResponsePayload);
 });
-
 const dashboardSlicesResponsePayload = {
   result: {
-    dashboards: [{ id: 21 }, { id: 22 }, { id: 23 }],
+    dashboards: [
+      {
+        id: 21,
+      },
+      {
+        id: 22,
+      },
+      {
+        id: 23,
+      },
+    ],
   },
 };
 const getDashboardSlicesReturnValue = [21, 22, 23];
@@ -442,12 +438,15 @@ test('getSliceDashboards with slice handles success', async () => {
   expect(dispatchSpy.mock.calls.length).toBe(0);
   expect(sliceDashboards).toEqual(getDashboardSlicesReturnValue);
 });
-
 test('getSliceDashboards with slice handles failure', async () => {
   fetchMock.get(
     getSliceDashboardsEndpoint,
-    { throws: sampleError },
-    { name: getSliceDashboardsEndpoint },
+    {
+      throws: sampleError,
+    },
+    {
+      name: getSliceDashboardsEndpoint,
+    },
   );
   const dispatch = jest.fn();
   let caughtError;
@@ -465,7 +464,6 @@ test('getSliceDashboards with slice handles failure', async () => {
   } catch (error) {
     caughtError = error;
   }
-
   expect(caughtError).toEqual(sampleError);
   expect(fetchMock.callHistory.calls(getSliceDashboardsEndpoint)).toHaveLength(
     4,
@@ -473,9 +471,7 @@ test('getSliceDashboards with slice handles failure', async () => {
   expect(dispatch.mock.calls.length).toBe(1);
   expect(dispatch.mock.calls[0][0].type).toBe(SAVE_SLICE_FAILED);
 });
-
-// eslint-disable-next-line no-restricted-globals -- TODO: Migrate from describe blocks
-describe('getSlicePayload', () => {
+{
   const sliceName = 'Test Slice';
   const formDataWithNativeFilters = {
     datasource: `${datasourceId}__${datasourceType}`,
@@ -498,8 +494,7 @@ describe('getSlicePayload', () => {
     ],
     dashboards: [],
   };
-
-  test('should return the correct payload when no adhoc_filters are present in formDataWithNativeFilters', async () => {
+  test('getSlicePayload > should return the correct payload when no adhoc_filters are present in formDataWithNativeFilters', async () => {
     const result = await getSlicePayload(
       sliceName,
       formDataWithNativeFilters,
@@ -522,8 +517,7 @@ describe('getSlicePayload', () => {
       formDataWithNativeFilters.adhoc_filters,
     );
   });
-
-  test('should return the correct payload when adhoc_filters are present in formDataWithNativeFilters', async () => {
+  test('getSlicePayload > should return the correct payload when adhoc_filters are present in formDataWithNativeFilters', async () => {
     const formDataWithAdhocFilters: QueryFormData = {
       ...formDataWithNativeFilters,
       adhoc_filters: [
@@ -558,8 +552,7 @@ describe('getSlicePayload', () => {
       formDataWithAdhocFilters.adhoc_filters,
     );
   });
-
-  test('should return the correct payload when formDataWithNativeFilters has a filter with isExtra set to true', async () => {
+  test('getSlicePayload > should return the correct payload when formDataWithNativeFilters has a filter with isExtra set to true', async () => {
     const formDataWithAdhocFiltersWithExtra: QueryFormData = {
       ...formDataWithNativeFilters,
       adhoc_filters: [
@@ -594,8 +587,7 @@ describe('getSlicePayload', () => {
       formDataFromSlice.adhoc_filters,
     );
   });
-
-  test('should return the correct payload when formDataWithNativeFilters has a filter with isExtra set to true in mixed chart', async () => {
+  test('getSlicePayload > should return the correct payload when formDataWithNativeFilters has a filter with isExtra set to true in mixed chart', async () => {
     const formDataFromSliceWithAdhocFilterB: QueryFormData = {
       ...formDataFromSlice,
       adhoc_filters_b: [
@@ -608,7 +600,6 @@ describe('getSlicePayload', () => {
         },
       ],
     };
-
     const formDataWithAdhocFiltersWithExtra: QueryFormData = {
       ...formDataWithNativeFilters,
       viz_type: VizType.MixedTimeseries,
@@ -640,7 +631,6 @@ describe('getSlicePayload', () => {
       owners as [],
       formDataFromSliceWithAdhocFilterB,
     );
-
     expect(JSON.parse(result.params as string).adhoc_filters).toEqual(
       formDataFromSliceWithAdhocFilterB.adhoc_filters,
     );
@@ -648,14 +638,12 @@ describe('getSlicePayload', () => {
       formDataFromSliceWithAdhocFilterB.adhoc_filters_b,
     );
   });
-
-  test('should return the correct payload when formDataFromSliceWithAdhocFilter has no time range filters in mixed chart', async () => {
+  test('getSlicePayload > should return the correct payload when formDataFromSliceWithAdhocFilter has no time range filters in mixed chart', async () => {
     const formDataFromSliceWithAdhocFilterB: QueryFormData = {
       ...formDataFromSlice,
       adhoc_filters: [],
       adhoc_filters_b: [],
     };
-
     const formDataWithAdhocFiltersWithExtra: QueryFormData = {
       ...formDataWithNativeFilters,
       viz_type: VizType.MixedTimeseries,
@@ -687,18 +675,15 @@ describe('getSlicePayload', () => {
       owners as [],
       formDataFromSliceWithAdhocFilterB,
     );
-
     const hasTemporalRange = (
       JSON.parse(result.params as string).adhoc_filters_b || []
     ).some(
       (filter: SimpleAdhocFilter) =>
         filter.operator === Operators.TemporalRange,
     );
-
     expect(hasTemporalRange).toBe(true);
   });
-
-  test('should reset isExtra flag to false for temporal filter when saving as a new chart', async () => {
+  test('getSlicePayload > should reset isExtra flag to false for temporal filter when saving as a new chart', async () => {
     const formDataWithTemporalFilterWithExtra: QueryFormData = {
       ...formDataWithNativeFilters,
       adhoc_filters: [
@@ -712,7 +697,6 @@ describe('getSlicePayload', () => {
         },
       ],
     };
-
     const result = await getSlicePayload(
       sliceName,
       formDataWithTemporalFilterWithExtra,
@@ -720,9 +704,7 @@ describe('getSlicePayload', () => {
       owners as [],
       {} as QueryFormData,
     );
-
     const savedFilters = JSON.parse(result.params as string).adhoc_filters;
-
     expect(savedFilters).toHaveLength(1);
     expect(savedFilters[0]).toMatchObject({
       clause: 'WHERE',
@@ -733,4 +715,4 @@ describe('getSlicePayload', () => {
       isExtra: false,
     });
   });
-});
+}

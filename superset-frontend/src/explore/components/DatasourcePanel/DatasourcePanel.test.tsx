@@ -46,9 +46,10 @@ jest.mock(
   'react-virtualized-auto-sizer',
   () =>
     ({ children }: { children: (params: { height: number }) => ReactChild }) =>
-      children({ height: 500 }),
+      children({
+        height: 500,
+      }),
 );
-
 const datasource: IDatasource = {
   id: 1,
   type: DatasourceType.Table,
@@ -59,7 +60,6 @@ const datasource: IDatasource = {
   },
   datasource_name: 'table1',
 };
-
 const datasourceWithFolders: IDatasource = {
   ...datasource,
   folders: [
@@ -101,7 +101,6 @@ const datasourceWithFolders: IDatasource = {
     },
   ],
 };
-
 const mockUser = {
   createdOn: '2021-04-27T18:12:38.952304',
   email: 'admin',
@@ -109,18 +108,21 @@ const mockUser = {
   isActive: true,
   lastName: 'admin',
   permissions: {},
-  roles: { Admin: Array(173) },
+  roles: {
+    Admin: Array(173),
+  },
   userId: 1,
   username: 'admin',
   isAnonymous: false,
 };
-
 const props: DatasourcePanelProps = {
   datasource,
   controls: {
     datasource: {
       validationErrors: null,
-      mapStateToProps: () => ({ value: undefined }),
+      mapStateToProps: () => ({
+        value: undefined,
+      }),
       type: DatasourceControl,
       label: 'hello',
       datasource,
@@ -132,7 +134,6 @@ const props: DatasourcePanelProps = {
   },
   width: 300,
 };
-
 const propsWithFolders = {
   ...props,
   datasource: datasourceWithFolders,
@@ -144,18 +145,15 @@ const propsWithFolders = {
     },
   },
 };
-
 const metricProps = {
   savedMetrics: [],
   columns: [],
   onChange: jest.fn(),
 };
-
 const search = (value: string, input: HTMLElement) => {
   userEvent.clear(input);
   userEvent.type(input, value);
 };
-
 test('should render', async () => {
   const { container } = render(<DatasourcePanel {...props} />, {
     useRedux: true,
@@ -164,13 +162,14 @@ test('should render', async () => {
   expect(await screen.findByText(/metrics/i)).toBeInTheDocument();
   expect(container).toBeVisible();
 });
-
 test('should display items in controls', async () => {
-  render(<DatasourcePanel {...props} />, { useRedux: true, useDnd: true });
+  render(<DatasourcePanel {...props} />, {
+    useRedux: true,
+    useDnd: true,
+  });
   expect(await screen.findByText('Metrics')).toBeInTheDocument();
   expect(screen.getByText('Columns')).toBeInTheDocument();
 });
-
 test('should render the metrics', async () => {
   jest.setTimeout(10000);
   render(
@@ -178,90 +177,86 @@ test('should render the metrics', async () => {
       <DatasourcePanel {...props} />
       <DndMetricSelect {...metricProps} />
     </ExploreContainer>,
-    { useRedux: true, useDnd: true },
+    {
+      useRedux: true,
+      useDnd: true,
+    },
   );
   metrics.forEach(metric =>
     expect(screen.getByText(metric.metric_name)).toBeInTheDocument(),
   );
 });
-
 test('should render the columns', async () => {
   render(
     <ExploreContainer>
       <DatasourcePanel {...props} />
       <DndMetricSelect {...metricProps} />
     </ExploreContainer>,
-    { useRedux: true, useDnd: true },
+    {
+      useRedux: true,
+      useDnd: true,
+    },
   );
   columns.forEach(col =>
     expect(screen.getByText(col.column_name)).toBeInTheDocument(),
   );
 });
-
-// eslint-disable-next-line no-restricted-globals -- TODO: Migrate from describe blocks
-describe('DatasourcePanel', () => {
-  beforeAll(() => {
-    jest.setTimeout(30000);
+jest.setTimeout(30000);
+test('DatasourcePanel > should search and render matching columns', async () => {
+  const { unmount } = render(
+    <ExploreContainer>
+      <DatasourcePanel {...props} />
+      <DndMetricSelect {...metricProps} />
+    </ExploreContainer>,
+    {
+      useRedux: true,
+      useDnd: true,
+    },
+  );
+  const searchInput = screen.getByPlaceholderText('Search Metrics & Columns');
+  await waitFor(() => {
+    expect(searchInput).toBeInTheDocument();
   });
-
-  afterEach(async () => {
-    cleanup();
-    await new Promise(resolve => setTimeout(resolve, 0));
-  });
-
-  test('should search and render matching columns', async () => {
-    const { unmount } = render(
-      <ExploreContainer>
-        <DatasourcePanel {...props} />
-        <DndMetricSelect {...metricProps} />
-      </ExploreContainer>,
-      { useRedux: true, useDnd: true },
-    );
-
-    const searchInput = screen.getByPlaceholderText('Search Metrics & Columns');
-
-    await waitFor(() => {
-      expect(searchInput).toBeInTheDocument();
-    });
-
-    search(columns[0].column_name, searchInput);
-
-    await waitFor(
-      () => {
-        expect(screen.getByText(columns[0].column_name)).toBeInTheDocument();
-        expect(
-          screen.queryByText(columns[1].column_name),
-        ).not.toBeInTheDocument();
-      },
-      { timeout: 10000 },
-    );
-
-    unmount();
-  }, 15000);
-});
-
+  search(columns[0].column_name, searchInput);
+  await waitFor(
+    () => {
+      expect(screen.getByText(columns[0].column_name)).toBeInTheDocument();
+      expect(
+        screen.queryByText(columns[1].column_name),
+      ).not.toBeInTheDocument();
+    },
+    {
+      timeout: 10000,
+    },
+  );
+  unmount();
+  cleanup();
+  await new Promise(resolve => setTimeout(resolve, 0));
+}, 15000);
 test('should search and render matching metrics', async () => {
   render(
     <ExploreContainer>
       <DatasourcePanel {...props} />
       <DndMetricSelect {...metricProps} />
     </ExploreContainer>,
-    { useRedux: true, useDnd: true },
+    {
+      useRedux: true,
+      useDnd: true,
+    },
   );
   const searchInput = screen.getByPlaceholderText('Search Metrics & Columns');
-
   search(metrics[0].metric_name, searchInput);
-
   await waitFor(() => {
     expect(screen.getByText(metrics[0].metric_name)).toBeInTheDocument();
     expect(screen.queryByText(metrics[1].metric_name)).not.toBeInTheDocument();
   });
 });
-
 test('should render a warning', async () => {
   const deprecatedDatasource = {
     ...datasource,
-    extra: JSON.stringify({ warning_markdown: 'This is a warning.' }),
+    extra: JSON.stringify({
+      warning_markdown: 'This is a warning.',
+    }),
   };
   const newProps = {
     ...props,
@@ -274,12 +269,16 @@ test('should render a warning', async () => {
       },
     },
   };
-  render(<DatasourcePanel {...newProps} />, { useRedux: true, useDnd: true });
+  render(<DatasourcePanel {...newProps} />, {
+    useRedux: true,
+    useDnd: true,
+  });
   expect(
-    await screen.findByRole('img', { name: 'warning' }),
+    await screen.findByRole('img', {
+      name: 'warning',
+    }),
   ).toBeInTheDocument();
 });
-
 test('should render a create dataset infobox', async () => {
   const newProps = {
     ...props,
@@ -288,17 +287,17 @@ test('should render a create dataset infobox', async () => {
       type: DatasourceType.Query,
     },
   };
-  render(<DatasourcePanel {...newProps} />, { useRedux: true, useDnd: true });
-
+  render(<DatasourcePanel {...newProps} />, {
+    useRedux: true,
+    useDnd: true,
+  });
   const createButton = await screen.findByRole('button', {
     name: /create a dataset/i,
   });
   const infoboxText = screen.getByText(/to edit or add columns and metrics./i);
-
   expect(createButton).toBeVisible();
   expect(infoboxText).toBeVisible();
 });
-
 test('should not render a save dataset modal when datasource is not query or dataset', async () => {
   const newProps = {
     ...props,
@@ -307,29 +306,42 @@ test('should not render a save dataset modal when datasource is not query or dat
       type: DatasourceType.Table,
     },
   };
-  render(<DatasourcePanel {...newProps} />, { useRedux: true, useDnd: true });
+  render(<DatasourcePanel {...newProps} />, {
+    useRedux: true,
+    useDnd: true,
+  });
   expect(await screen.findByText(/metrics/i)).toBeInTheDocument();
-
   expect(screen.queryByText(/create a dataset/i)).not.toBeInTheDocument();
 });
-
 test('should render only droppable metrics and columns', async () => {
   const column1FilterProps = {
     type: 'DndColumnSelect' as const,
     name: 'Filter',
     onChange: jest.fn(),
-    options: [{ column_name: columns[1].column_name }],
-    actions: { setControlValue: jest.fn() },
+    options: [
+      {
+        column_name: columns[1].column_name,
+      },
+    ],
+    actions: {
+      setControlValue: jest.fn(),
+    },
   };
   const column2FilterProps = {
     type: 'DndColumnSelect' as const,
     name: 'Filter',
     onChange: jest.fn(),
     options: [
-      { column_name: columns[1].column_name },
-      { column_name: columns[2].column_name },
+      {
+        column_name: columns[1].column_name,
+      },
+      {
+        column_name: columns[2].column_name,
+      },
     ],
-    actions: { setControlValue: jest.fn() },
+    actions: {
+      setControlValue: jest.fn(),
+    },
   };
   const { getByTestId, unmount } = render(
     <ExploreContainer>
@@ -337,9 +349,11 @@ test('should render only droppable metrics and columns', async () => {
       <DndColumnSelect {...column1FilterProps} />
       <DndColumnSelect {...column2FilterProps} />
     </ExploreContainer>,
-    { useRedux: true, useDnd: true },
+    {
+      useRedux: true,
+      useDnd: true,
+    },
   );
-
   await waitFor(
     () => {
       const selections = getByTestId('fieldSelections');
@@ -353,12 +367,12 @@ test('should render only droppable metrics and columns', async () => {
         within(selections).getByText(columns[2].column_name),
       ).toBeInTheDocument();
     },
-    { timeout: 10000 },
+    {
+      timeout: 10000,
+    },
   );
-
   unmount();
 });
-
 test('Renders with custom folders', () => {
   render(
     <ExploreContainer>
@@ -370,25 +384,20 @@ test('Renders with custom folders', () => {
       useDnd: true,
     },
   );
-
   expect(screen.getByText('Test folder')).toBeInTheDocument();
   expect(screen.getByText('Test nested folder')).toBeInTheDocument();
   expect(screen.getByText('Second test folder')).toBeInTheDocument();
   expect(screen.getByText('Metrics')).toBeInTheDocument();
   expect(screen.getByText('Columns')).toBeInTheDocument();
-
   columns.forEach(col => {
     expect(screen.getByText(col.column_name)).toBeInTheDocument();
   });
-
   metrics.forEach(metric => {
     expect(screen.getByText(metric.metric_name)).toBeInTheDocument();
   });
-
   expect(screen.getAllByTestId('DatasourcePanelDragOption').length).toEqual(5);
   expect(screen.getAllByTestId('datasource-panel-divider').length).toEqual(3);
 });
-
 test('Collapse folders', () => {
   render(
     <ExploreContainer>
@@ -400,28 +409,21 @@ test('Collapse folders', () => {
       useDnd: true,
     },
   );
-
   userEvent.click(screen.getByText('Test folder'));
-
   expect(screen.getByText('Test folder')).toBeInTheDocument();
   expect(screen.queryByText('Test nested folder')).not.toBeInTheDocument();
   expect(screen.getByText('Second test folder')).toBeInTheDocument();
   expect(screen.getByText('Metrics')).toBeInTheDocument();
   expect(screen.getByText('Columns')).toBeInTheDocument();
-
   expect(screen.queryByText(metrics[0].metric_name)).not.toBeInTheDocument();
-
   userEvent.click(screen.getByText('Test folder'));
-
   expect(screen.getByText('Test folder')).toBeInTheDocument();
   expect(screen.getByText('Test nested folder')).toBeInTheDocument();
   expect(screen.getByText('Second test folder')).toBeInTheDocument();
   expect(screen.getByText('Metrics')).toBeInTheDocument();
   expect(screen.getByText('Columns')).toBeInTheDocument();
-
   expect(screen.getByText(metrics[0].metric_name)).toBeInTheDocument();
 });
-
 test('Default Metrics and Columns folders dont render when all metrics and columns are assigned to custom folders', () => {
   const datasourceWithFullFolders: IDatasource = {
     ...datasource,
@@ -476,21 +478,17 @@ test('Default Metrics and Columns folders dont render when all metrics and colum
       useDnd: true,
     },
   );
-
   expect(screen.getByText('Test folder')).toBeInTheDocument();
   expect(screen.getByText('Test nested folder')).toBeInTheDocument();
   expect(screen.getByText('Second test folder')).toBeInTheDocument();
   expect(screen.queryByText('Metrics')).not.toBeInTheDocument();
   expect(screen.queryByText('Columns')).not.toBeInTheDocument();
-
   columns.forEach(col => {
     expect(screen.getByText(col.column_name)).toBeInTheDocument();
   });
-
   metrics.forEach(metric => {
     expect(screen.getByText(metric.metric_name)).toBeInTheDocument();
   });
-
   expect(screen.getAllByTestId('DatasourcePanelDragOption').length).toEqual(5);
   expect(screen.getAllByTestId('datasource-panel-divider').length).toEqual(1);
 });

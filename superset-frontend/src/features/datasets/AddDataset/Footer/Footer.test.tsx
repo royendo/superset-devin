@@ -37,18 +37,18 @@ const mockCreateResource = jest.fn();
 jest.mock('src/views/CRUD/hooks', () => ({
   useSingleViewResource: () => ({
     createResource: mockCreateResource,
-    state: { loading: false },
+    state: {
+      loading: false,
+    },
   }),
   getDatabaseDocumentationLinks: () => ({
     support:
       'https://superset.apache.org/docs/databases/installing-database-drivers',
   }),
 }));
-
 const mockedProps = {
   url: 'realwebsite.com',
 };
-
 const mockPropsWithDataset = {
   url: 'realwebsite.com',
   datasetObject: {
@@ -63,164 +63,167 @@ const mockPropsWithDataset = {
   },
   hasColumns: true,
 };
+test('Footer > renders a Footer with a cancel button and a disabled create button', () => {
+  jest.clearAllMocks();
+  render(<Footer {...mockedProps} />, {
+    useRedux: true,
+  });
+  const saveButton = screen.getByRole('button', {
+    name: /Cancel/i,
+  });
+  const createButton = screen.getByRole('button', {
+    name: /Create and explore dataset/i,
+  });
+  expect(saveButton).toBeVisible();
+  expect(createButton).toBeDisabled();
+});
+test('Footer > renders a Create Dataset dropdown button when a table is selected', () => {
+  jest.clearAllMocks();
+  render(<Footer {...mockPropsWithDataset} />, {
+    useRedux: true,
+  });
+  const createButton = screen.getByRole('button', {
+    name: /Create and explore dataset/i,
+  });
+  expect(createButton).toBeEnabled();
 
-// eslint-disable-next-line no-restricted-globals -- TODO: Migrate from describe blocks
-describe('Footer', () => {
-  beforeEach(() => {
-    jest.clearAllMocks();
+  // Check that it's a dropdown button with the correct text
+  // Check that it's a dropdown button with the correct text
+  expect(createButton).toHaveTextContent('Create and explore dataset');
+
+  // Check for the dropdown arrow
+  // Check for the dropdown arrow
+  const dropdownArrow = screen.getByRole('img', {
+    hidden: true,
+  });
+  expect(dropdownArrow).toBeInTheDocument();
+});
+test('Footer > create button becomes disabled when table already has a dataset', () => {
+  jest.clearAllMocks();
+  render(<Footer datasets={['real_info']} {...mockPropsWithDataset} />, {
+    useRedux: true,
+  });
+  const createButton = screen.getByRole('button', {
+    name: /Create and explore dataset/i,
+  });
+  expect(createButton).toBeDisabled();
+});
+test('Footer > shows dropdown menu when dropdown arrow is clicked', async () => {
+  jest.clearAllMocks();
+  render(<Footer {...mockPropsWithDataset} />, {
+    useRedux: true,
   });
 
-  test('renders a Footer with a cancel button and a disabled create button', () => {
-    render(<Footer {...mockedProps} />, { useRedux: true });
+  // Find and click the dropdown trigger (the arrow part)
+  // Find and click the dropdown trigger (the arrow part)
+  const dropdownTrigger = screen.getByRole('button', {
+    name: 'down',
+  });
+  userEvent.click(dropdownTrigger);
 
-    const saveButton = screen.getByRole('button', {
-      name: /Cancel/i,
+  // Check that the dropdown menu option is visible
+  // Check that the dropdown menu option is visible
+  await waitFor(() => {
+    expect(screen.getByText('Create dataset')).toBeVisible();
+  });
+});
+test('Footer > navigates to chart creation when main button is clicked', async () => {
+  jest.clearAllMocks();
+  mockCreateResource.mockResolvedValue(123); // Mock successful dataset creation
+
+  // Mock successful dataset creation
+
+  render(<Footer {...mockPropsWithDataset} />, {
+    useRedux: true,
+  });
+  const createButton = screen.getByRole('button', {
+    name: /Create and explore dataset/i,
+  });
+  userEvent.click(createButton);
+  await waitFor(() => {
+    expect(mockCreateResource).toHaveBeenCalledWith({
+      database: '1',
+      catalog: undefined,
+      schema: 'public',
+      table_name: 'real_info',
     });
-
-    const createButton = screen.getByRole('button', {
-      name: /Create and explore dataset/i,
-    });
-
-    expect(saveButton).toBeVisible();
-    expect(createButton).toBeDisabled();
+    expect(mockHistoryPush).toHaveBeenCalledWith(
+      '/chart/add/?dataset=real_info',
+    );
+  });
+});
+test('Footer > navigates to dataset list when "Create dataset" menu option is clicked', async () => {
+  jest.clearAllMocks();
+  mockCreateResource.mockResolvedValue(123);
+  render(<Footer {...mockPropsWithDataset} />, {
+    useRedux: true,
   });
 
-  test('renders a Create Dataset dropdown button when a table is selected', () => {
-    render(<Footer {...mockPropsWithDataset} />, { useRedux: true });
-
-    const createButton = screen.getByRole('button', {
-      name: /Create and explore dataset/i,
-    });
-
-    expect(createButton).toBeEnabled();
-
-    // Check that it's a dropdown button with the correct text
-    expect(createButton).toHaveTextContent('Create and explore dataset');
-
-    // Check for the dropdown arrow
-    const dropdownArrow = screen.getByRole('img', { hidden: true });
-    expect(dropdownArrow).toBeInTheDocument();
+  // Open dropdown menu
+  // Open dropdown menu
+  const dropdownTrigger = screen.getByRole('button', {
+    name: 'down',
   });
+  userEvent.click(dropdownTrigger);
 
-  test('create button becomes disabled when table already has a dataset', () => {
-    render(<Footer datasets={['real_info']} {...mockPropsWithDataset} />, {
-      useRedux: true,
-    });
-
-    const createButton = screen.getByRole('button', {
-      name: /Create and explore dataset/i,
-    });
-
-    expect(createButton).toBeDisabled();
+  // Click the "Create dataset" option
+  // Click the "Create dataset" option
+  await waitFor(() => {
+    const datasetOnlyOption = screen.getByText('Create dataset');
+    userEvent.click(datasetOnlyOption);
   });
-
-  test('shows dropdown menu when dropdown arrow is clicked', async () => {
-    render(<Footer {...mockPropsWithDataset} />, { useRedux: true });
-
-    // Find and click the dropdown trigger (the arrow part)
-    const dropdownTrigger = screen.getByRole('button', { name: 'down' });
-    userEvent.click(dropdownTrigger);
-
-    // Check that the dropdown menu option is visible
-    await waitFor(() => {
-      expect(screen.getByText('Create dataset')).toBeVisible();
+  await waitFor(() => {
+    expect(mockCreateResource).toHaveBeenCalledWith({
+      database: '1',
+      catalog: undefined,
+      schema: 'public',
+      table_name: 'real_info',
     });
+    expect(mockHistoryPush).toHaveBeenCalledWith('/tablemodelview/list/');
   });
+});
+test('Footer > handles dataset creation failure gracefully', async () => {
+  jest.clearAllMocks();
+  mockCreateResource.mockResolvedValue(null); // Mock failed dataset creation
 
-  test('navigates to chart creation when main button is clicked', async () => {
-    mockCreateResource.mockResolvedValue(123); // Mock successful dataset creation
+  // Mock failed dataset creation
 
-    render(<Footer {...mockPropsWithDataset} />, { useRedux: true });
-
-    const createButton = screen.getByRole('button', {
-      name: /Create and explore dataset/i,
-    });
-
-    userEvent.click(createButton);
-
-    await waitFor(() => {
-      expect(mockCreateResource).toHaveBeenCalledWith({
-        database: '1',
-        catalog: undefined,
-        schema: 'public',
-        table_name: 'real_info',
-      });
-      expect(mockHistoryPush).toHaveBeenCalledWith(
-        '/chart/add/?dataset=real_info',
-      );
-    });
+  render(<Footer {...mockPropsWithDataset} />, {
+    useRedux: true,
   });
-
-  test('navigates to dataset list when "Create dataset" menu option is clicked', async () => {
-    mockCreateResource.mockResolvedValue(123);
-
-    render(<Footer {...mockPropsWithDataset} />, { useRedux: true });
-
-    // Open dropdown menu
-    const dropdownTrigger = screen.getByRole('button', { name: 'down' });
-    userEvent.click(dropdownTrigger);
-
-    // Click the "Create dataset" option
-    await waitFor(() => {
-      const datasetOnlyOption = screen.getByText('Create dataset');
-      userEvent.click(datasetOnlyOption);
-    });
-
-    await waitFor(() => {
-      expect(mockCreateResource).toHaveBeenCalledWith({
-        database: '1',
-        catalog: undefined,
-        schema: 'public',
-        table_name: 'real_info',
-      });
-      expect(mockHistoryPush).toHaveBeenCalledWith('/tablemodelview/list/');
-    });
+  const createButton = screen.getByRole('button', {
+    name: /Create and explore dataset/i,
   });
-
-  test('handles dataset creation failure gracefully', async () => {
-    mockCreateResource.mockResolvedValue(null); // Mock failed dataset creation
-
-    render(<Footer {...mockPropsWithDataset} />, { useRedux: true });
-
-    const createButton = screen.getByRole('button', {
-      name: /Create and explore dataset/i,
-    });
-
-    userEvent.click(createButton);
-
-    await waitFor(() => {
-      expect(mockCreateResource).toHaveBeenCalled();
-      // Should not navigate if creation failed
-      expect(mockHistoryPush).not.toHaveBeenCalled();
-    });
+  userEvent.click(createButton);
+  await waitFor(() => {
+    expect(mockCreateResource).toHaveBeenCalled();
+    // Should not navigate if creation failed
+    expect(mockHistoryPush).not.toHaveBeenCalled();
   });
-
-  test('passes correct data to createResource with catalog', async () => {
-    const mockPropsWithCatalog = {
-      ...mockPropsWithDataset,
-      datasetObject: {
-        ...mockPropsWithDataset.datasetObject,
-        catalog: 'test_catalog',
-      },
-    };
-
-    mockCreateResource.mockResolvedValue(456);
-
-    render(<Footer {...mockPropsWithCatalog} />, { useRedux: true });
-
-    const createButton = screen.getByRole('button', {
-      name: /Create and explore dataset/i,
-    });
-
-    userEvent.click(createButton);
-
-    await waitFor(() => {
-      expect(mockCreateResource).toHaveBeenCalledWith({
-        database: '1',
-        catalog: 'test_catalog',
-        schema: 'public',
-        table_name: 'real_info',
-      });
+});
+test('Footer > passes correct data to createResource with catalog', async () => {
+  jest.clearAllMocks();
+  const mockPropsWithCatalog = {
+    ...mockPropsWithDataset,
+    datasetObject: {
+      ...mockPropsWithDataset.datasetObject,
+      catalog: 'test_catalog',
+    },
+  };
+  mockCreateResource.mockResolvedValue(456);
+  render(<Footer {...mockPropsWithCatalog} />, {
+    useRedux: true,
+  });
+  const createButton = screen.getByRole('button', {
+    name: /Create and explore dataset/i,
+  });
+  userEvent.click(createButton);
+  await waitFor(() => {
+    expect(mockCreateResource).toHaveBeenCalledWith({
+      database: '1',
+      catalog: 'test_catalog',
+      schema: 'public',
+      table_name: 'real_info',
     });
   });
 });

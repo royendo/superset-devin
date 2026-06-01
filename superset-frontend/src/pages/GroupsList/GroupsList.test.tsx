@@ -35,143 +35,152 @@ import GroupsList from './index';
 
 const mockStore = configureStore([thunk]);
 const store = mockStore({});
-
 const mockUser = {
   userId: 1,
   firstName: 'Admin',
   lastName: 'User',
-  roles: [{ id: 1, name: 'Admin' }],
+  roles: [
+    {
+      id: 1,
+      name: 'Admin',
+    },
+  ],
 };
-
 const rolesEndpoint = 'glob:*/security/roles/?*';
 const usersEndpoint = 'glob:*/security/users/?*';
 const groupsEndpoint = 'glob:*/security/groups/*';
-
-const mockRoles = Array.from({ length: 3 }, (_, i) => ({
-  id: i,
-  name: `role ${i}`,
-}));
-
-const mockUsers = Array.from({ length: 3 }, (_, i) => ({
-  id: i,
-  username: `user${i}`,
-}));
-
+const mockRoles = Array.from(
+  {
+    length: 3,
+  },
+  (_, i) => ({
+    id: i,
+    name: `role ${i}`,
+  }),
+);
+const mockUsers = Array.from(
+  {
+    length: 3,
+  },
+  (_, i) => ({
+    id: i,
+    username: `user${i}`,
+  }),
+);
 fetchMock.get(usersEndpoint, {
   result: mockUsers,
   count: 3,
 });
-
 fetchMock.get(rolesEndpoint, {
   result: mockRoles,
   count: 3,
 });
-
-fetchMock.get(groupsEndpoint, { result: [] }, { name: groupsEndpoint });
-
+fetchMock.get(
+  groupsEndpoint,
+  {
+    result: [],
+  },
+  {
+    name: groupsEndpoint,
+  },
+);
 jest.mock('src/dashboard/util/permissionUtils', () => ({
   ...jest.requireActual('src/dashboard/util/permissionUtils'),
   isUserAdmin: () => true,
 }));
-
-// eslint-disable-next-line no-restricted-globals -- TODO: Migrate from describe blocks
-describe('GroupsList', () => {
-  const renderComponent = async () => {
-    await act(async () => {
-      render(
-        <MemoryRouter>
-          <QueryParamProvider adapter={ReactRouter5Adapter}>
-            <GroupsList user={mockUser} />
-          </QueryParamProvider>
-        </MemoryRouter>,
-        { useRedux: true, store },
-      );
-    });
-  };
-
-  beforeEach(() => {
-    fetchMock.clearHistory();
+const renderComponent = async () => {
+  await act(async () => {
+    render(
+      <MemoryRouter>
+        <QueryParamProvider adapter={ReactRouter5Adapter}>
+          <GroupsList user={mockUser} />
+        </QueryParamProvider>
+      </MemoryRouter>,
+      {
+        useRedux: true,
+        store,
+      },
+    );
   });
-
-  test('renders the page', async () => {
-    await renderComponent();
-    expect(await screen.findByText('List Groups')).toBeInTheDocument();
+};
+test('GroupsList > renders the page', async () => {
+  fetchMock.clearHistory();
+  await renderComponent();
+  expect(await screen.findByText('List Groups')).toBeInTheDocument();
+});
+test('GroupsList > fetches roles on load', async () => {
+  fetchMock.clearHistory();
+  await renderComponent();
+  await waitFor(() => {
+    expect(fetchMock.callHistory.calls(rolesEndpoint).length).toBeGreaterThan(
+      0,
+    );
   });
+});
+test('GroupsList > renders add group button and triggers modal', async () => {
+  fetchMock.clearHistory();
+  await renderComponent();
+  const addButton = screen.getByTestId('add-group-button');
+  fireEvent.click(addButton);
+  expect(await screen.findByTestId('Add Group-modal')).toBeInTheDocument();
+});
+test('GroupsList > renders actions column for admin', async () => {
+  fetchMock.clearHistory();
+  await renderComponent();
+  expect(screen.getAllByText('Actions')[0]).toBeInTheDocument();
+});
+test('GroupsList > renders the filters correctly', async () => {
+  fetchMock.clearHistory();
+  await renderComponent();
 
-  test('fetches roles on load', async () => {
-    await renderComponent();
-    await waitFor(() => {
-      expect(fetchMock.callHistory.calls(rolesEndpoint).length).toBeGreaterThan(
-        0,
-      );
-    });
+  // The compact filter UI renders the first search filter as an input,
+  // and select filters as pill buttons. Only "Name" search renders inline;
+  // "Label" and "Description" searches are hidden (one search box per page).
+  // The compact filter UI renders the first search filter as an input,
+  // and select filters as pill buttons. Only "Name" search renders inline;
+  // "Label" and "Description" searches are hidden (one search box per page).
+  expect(screen.getByTestId('filters-search')).toBeInTheDocument();
+
+  // Select filters render as compact pill buttons
+  // Select filters render as compact pill buttons
+  const pills = screen.getAllByTestId('compact-filter-pill');
+  const pillLabels = pills.map(p => p.textContent ?? '');
+  expect(pillLabels.some(l => /roles/i.test(l))).toBe(true);
+  expect(pillLabels.some(l => /users/i.test(l))).toBe(true);
+});
+test('GroupsList > renders correct columns in the table', async () => {
+  fetchMock.clearHistory();
+  await renderComponent();
+  const table = screen.getByRole('table');
+  expect(await within(table).findByTitle('Name')).toBeInTheDocument();
+  expect(await within(table).findByTitle('Label')).toBeInTheDocument();
+  expect(await within(table).findByTitle('Roles')).toBeInTheDocument();
+});
+test('GroupsList > opens add group modal on button click', async () => {
+  fetchMock.clearHistory();
+  await renderComponent();
+  const addButton = screen.getByTestId('add-group-button');
+  fireEvent.click(addButton);
+  expect(await screen.findByTestId('Add Group-modal')).toBeInTheDocument();
+});
+test('GroupsList > opens edit modal on edit button click', async () => {
+  fetchMock.clearHistory();
+  fetchMock.removeRoute(groupsEndpoint);
+  fetchMock.get('glob:*/security/groups/?*', {
+    result: [
+      {
+        id: 1,
+        name: 'Editors',
+        label: 'editors',
+        description: 'Group for editors',
+        roles: mockRoles,
+        users: mockUsers,
+      },
+    ],
+    count: 1,
   });
-
-  test('renders add group button and triggers modal', async () => {
-    await renderComponent();
-    const addButton = screen.getByTestId('add-group-button');
-    fireEvent.click(addButton);
-    expect(await screen.findByTestId('Add Group-modal')).toBeInTheDocument();
-  });
-
-  test('renders actions column for admin', async () => {
-    await renderComponent();
-    expect(screen.getAllByText('Actions')[0]).toBeInTheDocument();
-  });
-
-  test('renders the filters correctly', async () => {
-    await renderComponent();
-
-    // The compact filter UI renders the first search filter as an input,
-    // and select filters as pill buttons. Only "Name" search renders inline;
-    // "Label" and "Description" searches are hidden (one search box per page).
-    expect(screen.getByTestId('filters-search')).toBeInTheDocument();
-
-    // Select filters render as compact pill buttons
-    const pills = screen.getAllByTestId('compact-filter-pill');
-    const pillLabels = pills.map(p => p.textContent ?? '');
-    expect(pillLabels.some(l => /roles/i.test(l))).toBe(true);
-    expect(pillLabels.some(l => /users/i.test(l))).toBe(true);
-  });
-
-  test('renders correct columns in the table', async () => {
-    await renderComponent();
-    const table = screen.getByRole('table');
-
-    expect(await within(table).findByTitle('Name')).toBeInTheDocument();
-    expect(await within(table).findByTitle('Label')).toBeInTheDocument();
-    expect(await within(table).findByTitle('Roles')).toBeInTheDocument();
-  });
-
-  test('opens add group modal on button click', async () => {
-    await renderComponent();
-    const addButton = screen.getByTestId('add-group-button');
-    fireEvent.click(addButton);
-
-    expect(await screen.findByTestId('Add Group-modal')).toBeInTheDocument();
-  });
-
-  test('opens edit modal on edit button click', async () => {
-    fetchMock.removeRoute(groupsEndpoint);
-    fetchMock.get('glob:*/security/groups/?*', {
-      result: [
-        {
-          id: 1,
-          name: 'Editors',
-          label: 'editors',
-          description: 'Group for editors',
-          roles: mockRoles,
-          users: mockUsers,
-        },
-      ],
-      count: 1,
-    });
-
-    await renderComponent();
-
-    const editButtons = await screen.findAllByTestId('group-list-edit-action');
-    fireEvent.click(editButtons[0]);
-
-    expect(await screen.findByTestId('Edit Group-modal')).toBeInTheDocument();
-  });
+  await renderComponent();
+  const editButtons = await screen.findAllByTestId('group-list-edit-action');
+  fireEvent.click(editButtons[0]);
+  expect(await screen.findByTestId('Edit Group-modal')).toBeInTheDocument();
 });

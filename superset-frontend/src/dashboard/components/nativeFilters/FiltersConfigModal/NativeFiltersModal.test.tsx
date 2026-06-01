@@ -25,14 +25,15 @@ Object.defineProperty(window, 'matchMedia', {
     matches: false,
     media: query,
     onchange: null,
-    addListener: jest.fn(), // deprecated
-    removeListener: jest.fn(), // deprecated
+    addListener: jest.fn(),
+    // deprecated
+    removeListener: jest.fn(),
+    // deprecated
     addEventListener: jest.fn(),
     removeEventListener: jest.fn(),
     dispatchEvent: jest.fn(),
   })),
 });
-
 jest.mock('@superset-ui/core', () => ({
   ...jest.requireActual('@superset-ui/core'),
   getChartMetadataRegistry: () => ({
@@ -46,7 +47,6 @@ jest.mock('@superset-ui/core', () => ({
     },
   }),
 }));
-
 const mockedProps = {
   isOpen: true,
   initialFilterId: 'NATIVE_FILTER-1',
@@ -67,47 +67,62 @@ function setup(overridesProps?: any) {
     },
   });
 }
-
 test('should be a valid react element', () => {
   const { container } = setup();
   expect(container).toBeInTheDocument();
 });
-
 test('the form validates required fields', async () => {
   const onSave = jest.fn();
-  const { getByRole } = setup({ save: onSave });
-  fireEvent.change(getByRole('textbox', { name: 'Description' }), {
-    target: { value: 'test name' },
+  const { getByRole } = setup({
+    save: onSave,
   });
-  const saveButton = getByRole('button', { name: 'Save' });
+  fireEvent.change(
+    getByRole('textbox', {
+      name: 'Description',
+    }),
+    {
+      target: {
+        value: 'test name',
+      },
+    },
+  );
+  const saveButton = getByRole('button', {
+    name: 'Save',
+  });
   fireEvent.click(saveButton);
   expect(onSave).toHaveBeenCalledTimes(0);
 });
-
-// eslint-disable-next-line no-restricted-globals -- TODO: Migrate from describe blocks
-describe('createNewOnOpen', () => {
-  test('does not show alert when there is no unsaved filters', async () => {
-    const onCancel = jest.fn();
-    const { getByRole } = setup({ onCancel, createNewOnOpen: false });
-    fireEvent.click(getByRole('button', { name: 'Cancel' }));
-    expect(onCancel).toHaveBeenCalledTimes(1);
+test('createNewOnOpen > does not show alert when there is no unsaved filters', async () => {
+  const onCancel = jest.fn();
+  const { getByRole } = setup({
+    onCancel,
+    createNewOnOpen: false,
   });
-
-  test('shows correct alert message for unsaved filters', async () => {
-    const onCancel = jest.fn();
-    const { getByRole, getByTestId, findByRole } = setup({
-      onCancel,
-      createNewOnOpen: false,
-    });
-    const dropdownButton = getByTestId('new-item-dropdown-button');
-    fireEvent.mouseEnter(dropdownButton);
-    const addFilterMenuItem = await findByRole('menuitem', {
-      name: /add filter/i,
-    });
-    fireEvent.click(addFilterMenuItem);
-    fireEvent.click(getByRole('button', { name: 'Cancel' }));
-    expect(onCancel).toHaveBeenCalledTimes(0);
-    expect(getByRole('alert')).toBeInTheDocument();
-    expect(getByRole('alert')).toHaveTextContent('There are unsaved changes.');
+  fireEvent.click(
+    getByRole('button', {
+      name: 'Cancel',
+    }),
+  );
+  expect(onCancel).toHaveBeenCalledTimes(1);
+});
+test('createNewOnOpen > shows correct alert message for unsaved filters', async () => {
+  const onCancel = jest.fn();
+  const { getByRole, getByTestId, findByRole } = setup({
+    onCancel,
+    createNewOnOpen: false,
   });
+  const dropdownButton = getByTestId('new-item-dropdown-button');
+  fireEvent.mouseEnter(dropdownButton);
+  const addFilterMenuItem = await findByRole('menuitem', {
+    name: /add filter/i,
+  });
+  fireEvent.click(addFilterMenuItem);
+  fireEvent.click(
+    getByRole('button', {
+      name: 'Cancel',
+    }),
+  );
+  expect(onCancel).toHaveBeenCalledTimes(0);
+  expect(getByRole('alert')).toBeInTheDocument();
+  expect(getByRole('alert')).toHaveTextContent('There are unsaved changes.');
 });

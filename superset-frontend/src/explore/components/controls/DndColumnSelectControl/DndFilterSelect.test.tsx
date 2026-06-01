@@ -18,7 +18,6 @@
  */
 import thunk from 'redux-thunk';
 import configureStore from 'redux-mock-store';
-
 import {
   ensureIsArray,
   QueryFormData,
@@ -50,7 +49,6 @@ jest.mock('src/core/editors', () => ({
     <div data-test="react-ace">{value}</div>
   ),
 }));
-
 const defaultProps: Omit<DndFilterSelectProps, 'datasource'> = {
   type: 'DndFilterSelect',
   name: 'Filter',
@@ -60,17 +58,18 @@ const defaultProps: Omit<DndFilterSelectProps, 'datasource'> = {
   savedMetrics: [],
   selectedMetrics: [],
   onChange: jest.fn(),
-  actions: { setControlValue: jest.fn() },
+  actions: {
+    setControlValue: jest.fn(),
+  },
 };
-
 const baseFormData = {
   viz_type: 'my_viz',
   datasource: 'table__1',
 };
-
 const mockStore = configureStore([thunk]);
-const store = mockStore({ explore: {} });
-
+const store = mockStore({
+  explore: {},
+});
 function setup({
   value = undefined,
   formData = baseFormData,
@@ -95,30 +94,34 @@ function setup({
     />
   );
 }
-
 beforeEach(() => {
   jest.clearAllMocks();
 });
-
 test('renders with default props', async () => {
-  render(setup(), { useDnd: true, store });
+  render(setup(), {
+    useDnd: true,
+    store,
+  });
   expect(
     await screen.findByText('Drop columns/metrics here or click'),
   ).toBeInTheDocument();
 });
-
 test('renders with value', async () => {
   const value = new AdhocFilter({
     sqlExpression: 'COUNT(*)',
     expressionType: ExpressionTypes.Sql,
   });
-  render(setup({ value }), {
-    useDnd: true,
-    store,
-  });
+  render(
+    setup({
+      value,
+    }),
+    {
+      useDnd: true,
+      store,
+    },
+  );
   expect(await screen.findByText('COUNT(*)')).toBeInTheDocument();
 });
-
 test('renders options with saved metric', async () => {
   render(
     setup({
@@ -136,7 +139,6 @@ test('renders options with saved metric', async () => {
     await screen.findByText('Drop columns/metrics here or click'),
   ).toBeInTheDocument();
 });
-
 test('renders options with column', async () => {
   render(
     setup({
@@ -158,7 +160,6 @@ test('renders options with column', async () => {
     await screen.findByText('Drop columns/metrics here or click'),
   ).toBeInTheDocument();
 });
-
 test('renders options with adhoc metric', async () => {
   const adhocMetric = new AdhocMetric({
     expression: 'AVG(birth_names.num)',
@@ -180,7 +181,6 @@ test('renders options with adhoc metric', async () => {
     await screen.findByText('Drop columns/metrics here or click'),
   ).toBeInTheDocument();
 });
-
 test('cannot drop a column that is not part of the simple column selection', () => {
   const adhocMetric = new AdhocMetric({
     expression: 'AVG(birth_names.num)',
@@ -189,11 +189,15 @@ test('cannot drop a column that is not part of the simple column selection', () 
   const { getByTestId, getAllByTestId } = render(
     <>
       <DatasourcePanelDragOption
-        value={{ column_name: 'order_date' }}
+        value={{
+          column_name: 'order_date',
+        }}
         type={DndItemType.Column}
       />
       <DatasourcePanelDragOption
-        value={{ column_name: 'address_line1' }}
+        value={{
+          column_name: 'address_line1',
+        }}
         type={DndItemType.Column}
       />
       <DatasourcePanelDragOption
@@ -209,7 +213,11 @@ test('cannot drop a column that is not part of the simple column selection', () 
           ...baseFormData,
           metrics: [adhocMetric as unknown as QueryFormMetric],
         },
-        columns: [{ column_name: 'order_date' }],
+        columns: [
+          {
+            column_name: 'order_date',
+          },
+        ],
       })}
     </>,
     {
@@ -217,26 +225,20 @@ test('cannot drop a column that is not part of the simple column selection', () 
       store,
     },
   );
-
   const selections = getAllByTestId('DatasourcePanelDragOption');
   const acceptableColumn = selections[0];
   const unacceptableColumn = selections[1];
   const metricType = selections[2];
   const currentMetric = getByTestId('dnd-labels-container');
-
   fireEvent.dragStart(unacceptableColumn);
   fireEvent.dragOver(currentMetric);
   fireEvent.drop(currentMetric);
-
   expect(screen.queryByTestId('filter-edit-popover')).not.toBeInTheDocument();
-
   fireEvent.dragStart(acceptableColumn);
   fireEvent.dragOver(currentMetric);
   fireEvent.drop(currentMetric);
-
   const filterConfigPopup = screen.getByTestId('filter-edit-popover');
   expect(within(filterConfigPopup).getByText('order_date')).toBeInTheDocument();
-
   fireEvent.keyDown(filterConfigPopup, {
     key: 'Escape',
     code: 'Escape',
@@ -244,16 +246,13 @@ test('cannot drop a column that is not part of the simple column selection', () 
     charCode: 27,
   });
   expect(screen.queryByTestId('filter-edit-popover')).not.toBeInTheDocument();
-
   fireEvent.dragStart(metricType);
   fireEvent.dragOver(currentMetric);
   fireEvent.drop(currentMetric);
-
   expect(
     within(screen.getByTestId('filter-edit-popover')).getByTestId('react-ace'),
   ).toHaveTextContent('AGG(metric_a)');
 });
-
 test('calls onChange when close is clicked and canDelete is true', () => {
   const value1 = new AdhocFilter({
     sqlExpression: 'COUNT(*)',
@@ -267,15 +266,22 @@ test('calls onChange when close is clicked and canDelete is true', () => {
   });
   const canDelete = jest.fn();
   canDelete.mockReturnValue(true);
-  render(setup({ value: [value1, value2], additionalProps: { canDelete } }), {
-    useDnd: true,
-    store,
-  });
+  render(
+    setup({
+      value: [value1, value2],
+      additionalProps: {
+        canDelete,
+      },
+    }),
+    {
+      useDnd: true,
+      store,
+    },
+  );
   fireEvent.click(screen.getAllByTestId('remove-control-button')[0]);
   expect(canDelete).toHaveBeenCalled();
   expect(defaultProps.onChange).toHaveBeenCalledWith([value2]);
 });
-
 test('onChange is not called when close is clicked and canDelete is false', () => {
   const value1 = new AdhocFilter({
     sqlExpression: 'COUNT(*)',
@@ -289,15 +295,22 @@ test('onChange is not called when close is clicked and canDelete is false', () =
   });
   const canDelete = jest.fn();
   canDelete.mockReturnValue(false);
-  render(setup({ value: [value1, value2], additionalProps: { canDelete } }), {
-    useDnd: true,
-    store,
-  });
+  render(
+    setup({
+      value: [value1, value2],
+      additionalProps: {
+        canDelete,
+      },
+    }),
+    {
+      useDnd: true,
+      store,
+    },
+  );
   fireEvent.click(screen.getAllByTestId('remove-control-button')[0]);
   expect(canDelete).toHaveBeenCalled();
   expect(defaultProps.onChange).not.toHaveBeenCalled();
 });
-
 test('onChange is not called when close is clicked and canDelete is string, warning is displayed', async () => {
   const value1 = new AdhocFilter({
     sqlExpression: 'COUNT(*)',
@@ -311,118 +324,135 @@ test('onChange is not called when close is clicked and canDelete is string, warn
   });
   const canDelete = jest.fn();
   canDelete.mockReturnValue('Test warning');
-  render(setup({ value: [value1, value2], additionalProps: { canDelete } }), {
-    useDnd: true,
-    store,
-  });
+  render(
+    setup({
+      value: [value1, value2],
+      additionalProps: {
+        canDelete,
+      },
+    }),
+    {
+      useDnd: true,
+      store,
+    },
+  );
   fireEvent.click(screen.getAllByTestId('remove-control-button')[0]);
   expect(canDelete).toHaveBeenCalled();
   expect(defaultProps.onChange).not.toHaveBeenCalled();
   expect(await screen.findByText('Test warning')).toBeInTheDocument();
 });
-
-// eslint-disable-next-line no-restricted-globals -- TODO: Migrate from describe blocks
-describe('when disallow_adhoc_metrics is set', () => {
-  test('can drop a column type from the simple column selection', () => {
-    const adhocMetric = new AdhocMetric({
-      expression: 'AVG(birth_names.num)',
-      metric_name: 'avg__num',
-    });
-    const { getByTestId } = render(
-      <>
-        <DatasourcePanelDragOption
-          value={{ column_name: 'column_b' }}
-          type={DndItemType.Column}
-        />
-        {setup({
-          formData: {
-            ...baseFormData,
-            metrics: [adhocMetric as unknown as QueryFormMetric],
-          },
-          datasource: {
-            ...PLACEHOLDER_DATASOURCE,
-            extra: '{ "disallow_adhoc_metrics": true }',
-          },
-          columns: [{ column_name: 'column_a' }, { column_name: 'column_b' }],
-        })}
-      </>,
-      {
-        useDnd: true,
-        store,
-      },
-    );
-
-    const acceptableColumn = getByTestId('DatasourcePanelDragOption');
-    const currentMetric = getByTestId('dnd-labels-container');
-
-    fireEvent.dragStart(acceptableColumn);
-    fireEvent.dragOver(currentMetric);
-    fireEvent.drop(currentMetric);
-
-    const filterConfigPopup = screen.getByTestId('filter-edit-popover');
-    expect(within(filterConfigPopup).getByText('column_b')).toBeInTheDocument();
+test('when disallow_adhoc_metrics is set > can drop a column type from the simple column selection', () => {
+  const adhocMetric = new AdhocMetric({
+    expression: 'AVG(birth_names.num)',
+    metric_name: 'avg__num',
   });
-
-  test('cannot drop any other types of selections apart from simple column selection', () => {
-    const adhocMetric = new AdhocMetric({
-      expression: 'AVG(birth_names.num)',
-      metric_name: 'avg__num',
-    });
-    const { getByTestId, getAllByTestId } = render(
-      <>
-        <DatasourcePanelDragOption
-          value={{ column_name: 'column_c' }}
-          type={DndItemType.Column}
-        />
-        <DatasourcePanelDragOption
-          value={{ metric_name: 'metric_a', uuid: '1' }}
-          type={DndItemType.Metric}
-        />
-        <DatasourcePanelDragOption
-          value={{ metric_name: 'avg__num', uuid: '2' }}
-          type={DndItemType.AdhocMetricOption}
-        />
-        {setup({
-          formData: {
-            ...baseFormData,
-            metrics: [adhocMetric as unknown as QueryFormMetric],
+  const { getByTestId } = render(
+    <>
+      <DatasourcePanelDragOption
+        value={{
+          column_name: 'column_b',
+        }}
+        type={DndItemType.Column}
+      />
+      {setup({
+        formData: {
+          ...baseFormData,
+          metrics: [adhocMetric as unknown as QueryFormMetric],
+        },
+        datasource: {
+          ...PLACEHOLDER_DATASOURCE,
+          extra: '{ "disallow_adhoc_metrics": true }',
+        },
+        columns: [
+          {
+            column_name: 'column_a',
           },
-          datasource: {
-            ...PLACEHOLDER_DATASOURCE,
-            extra: '{ "disallow_adhoc_metrics": true }',
+          {
+            column_name: 'column_b',
           },
-          columns: [{ column_name: 'column_a' }, { column_name: 'column_c' }],
-        })}
-      </>,
-      {
-        useDnd: true,
-        store,
-      },
-    );
-
-    const selections = getAllByTestId('DatasourcePanelDragOption');
-    const acceptableColumn = selections[0];
-    const unacceptableMetric = selections[1];
-    const unacceptableType = selections[2];
-    const currentMetric = getByTestId('dnd-labels-container');
-
-    fireEvent.dragStart(unacceptableMetric);
-    fireEvent.dragOver(currentMetric);
-    fireEvent.drop(currentMetric);
-
-    expect(screen.queryByTestId('filter-edit-popover')).not.toBeInTheDocument();
-
-    fireEvent.dragStart(unacceptableType);
-    fireEvent.dragOver(currentMetric);
-    fireEvent.drop(currentMetric);
-
-    expect(screen.queryByTestId('filter-edit-popover')).not.toBeInTheDocument();
-
-    fireEvent.dragStart(acceptableColumn);
-    fireEvent.dragOver(currentMetric);
-    fireEvent.drop(currentMetric);
-
-    const filterConfigPopup = screen.getByTestId('filter-edit-popover');
-    expect(within(filterConfigPopup).getByText('column_c')).toBeInTheDocument();
+        ],
+      })}
+    </>,
+    {
+      useDnd: true,
+      store,
+    },
+  );
+  const acceptableColumn = getByTestId('DatasourcePanelDragOption');
+  const currentMetric = getByTestId('dnd-labels-container');
+  fireEvent.dragStart(acceptableColumn);
+  fireEvent.dragOver(currentMetric);
+  fireEvent.drop(currentMetric);
+  const filterConfigPopup = screen.getByTestId('filter-edit-popover');
+  expect(within(filterConfigPopup).getByText('column_b')).toBeInTheDocument();
+});
+test('when disallow_adhoc_metrics is set > cannot drop any other types of selections apart from simple column selection', () => {
+  const adhocMetric = new AdhocMetric({
+    expression: 'AVG(birth_names.num)',
+    metric_name: 'avg__num',
   });
+  const { getByTestId, getAllByTestId } = render(
+    <>
+      <DatasourcePanelDragOption
+        value={{
+          column_name: 'column_c',
+        }}
+        type={DndItemType.Column}
+      />
+      <DatasourcePanelDragOption
+        value={{
+          metric_name: 'metric_a',
+          uuid: '1',
+        }}
+        type={DndItemType.Metric}
+      />
+      <DatasourcePanelDragOption
+        value={{
+          metric_name: 'avg__num',
+          uuid: '2',
+        }}
+        type={DndItemType.AdhocMetricOption}
+      />
+      {setup({
+        formData: {
+          ...baseFormData,
+          metrics: [adhocMetric as unknown as QueryFormMetric],
+        },
+        datasource: {
+          ...PLACEHOLDER_DATASOURCE,
+          extra: '{ "disallow_adhoc_metrics": true }',
+        },
+        columns: [
+          {
+            column_name: 'column_a',
+          },
+          {
+            column_name: 'column_c',
+          },
+        ],
+      })}
+    </>,
+    {
+      useDnd: true,
+      store,
+    },
+  );
+  const selections = getAllByTestId('DatasourcePanelDragOption');
+  const acceptableColumn = selections[0];
+  const unacceptableMetric = selections[1];
+  const unacceptableType = selections[2];
+  const currentMetric = getByTestId('dnd-labels-container');
+  fireEvent.dragStart(unacceptableMetric);
+  fireEvent.dragOver(currentMetric);
+  fireEvent.drop(currentMetric);
+  expect(screen.queryByTestId('filter-edit-popover')).not.toBeInTheDocument();
+  fireEvent.dragStart(unacceptableType);
+  fireEvent.dragOver(currentMetric);
+  fireEvent.drop(currentMetric);
+  expect(screen.queryByTestId('filter-edit-popover')).not.toBeInTheDocument();
+  fireEvent.dragStart(acceptableColumn);
+  fireEvent.dragOver(currentMetric);
+  fireEvent.drop(currentMetric);
+  const filterConfigPopup = screen.getByTestId('filter-edit-popover');
+  expect(within(filterConfigPopup).getByText('column_c')).toBeInTheDocument();
 });

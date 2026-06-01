@@ -23,7 +23,6 @@ import {
   RenderResult,
   screen,
 } from 'spec/helpers/testing-library';
-
 import { DASHBOARD_GRID_ID } from 'src/dashboard/util/constants';
 import { getMockStore } from 'spec/fixtures/mockStore';
 import { dashboardLayout as mockLayout } from 'spec/fixtures/mockDashboardLayout';
@@ -33,7 +32,6 @@ import Row from './Row';
 interface MockIntersectionObserverEntry {
   isIntersecting: boolean;
 }
-
 jest.mock('@superset-ui/core', () => ({
   ...jest.requireActual('@superset-ui/core'),
   isFeatureEnabled: jest.fn(() => true),
@@ -41,22 +39,18 @@ jest.mock('@superset-ui/core', () => ({
     DashboardVirtualization: 'DASHBOARD_VIRTUALIZATION',
   },
 }));
-
 jest.mock('src/utils/isBot', () => ({
   isCurrentUserBot: jest.fn(() => false),
 }));
-
 jest.mock('src/dashboard/util/isEmbedded', () => ({
   isEmbedded: jest.fn(() => false),
 }));
-
 jest.mock('src/dashboard/components/dnd/DragDroppable', () => ({
   Draggable: ({
     children,
   }: {
     children: (args: object) => React.ReactNode;
   }) => <div data-test="mock-draggable">{children({})}</div>,
-
   Droppable: ({
     children,
     depth,
@@ -69,7 +63,6 @@ jest.mock('src/dashboard/components/dnd/DragDroppable', () => ({
     </div>
   ),
 }));
-
 jest.mock(
   'src/dashboard/containers/DashboardComponent',
   () =>
@@ -85,7 +78,6 @@ jest.mock(
       </div>
     ),
 );
-
 jest.mock(
   'src/dashboard/components/menu/WithPopoverMenu',
   () =>
@@ -93,7 +85,6 @@ jest.mock(
       <div data-test="mock-with-popover-menu">{children}</div>
     ),
 );
-
 jest.mock(
   'src/dashboard/components/DeleteComponentButton',
   () =>
@@ -107,7 +98,6 @@ jest.mock(
       </button>
     ),
 );
-
 const rowWithoutChildren = {
   ...mockLayout.present.ROW_ID,
   children: [],
@@ -133,7 +123,6 @@ interface RowTestProps {
   maxChildrenHeight: number;
   onChangeTab: () => void;
 }
-
 const props: RowTestProps = {
   id: 'ROW_ID',
   parentId: DASHBOARD_GRID_ID,
@@ -155,31 +144,26 @@ const props: RowTestProps = {
   maxChildrenHeight: 0,
   onChangeTab: () => {},
 };
-
 function setup(overrideProps: Partial<RowTestProps> = {}): RenderResult {
   // We have to wrap provide DragDropContext for the underlying DragDroppable
   // otherwise we cannot assert on DragDroppable children
   const mockStore = getMockStore({
     ...initialState,
   });
-
   return render(<Row {...props} {...overrideProps} />, {
     store: mockStore,
     useDnd: true,
     useRouter: true,
   });
 }
-
 test('should render a Draggable', () => {
   // don't count child DragDroppables
   const { getByTestId, queryByTestId } = setup({
     component: rowWithoutChildren,
   });
-
   expect(getByTestId('mock-draggable')).toBeInTheDocument();
   expect(queryByTestId('mock-droppable')).not.toBeInTheDocument();
 });
-
 test('should skip rendering HoverMenu and DeleteComponentButton when not in editMode', () => {
   const { container, queryByTestId } = setup({
     component: rowWithoutChildren,
@@ -187,13 +171,13 @@ test('should skip rendering HoverMenu and DeleteComponentButton when not in edit
   expect(container.querySelector('.hover-menu')).not.toBeInTheDocument();
   expect(queryByTestId('mock-delete-component-button')).not.toBeInTheDocument();
 });
-
 test('should render a WithPopoverMenu', () => {
   // don't count child DragDroppables
-  const { getByTestId } = setup({ component: rowWithoutChildren });
+  const { getByTestId } = setup({
+    component: rowWithoutChildren,
+  });
   expect(getByTestId('mock-with-popover-menu')).toBeInTheDocument();
 });
-
 test('should render a HoverMenu in editMode', () => {
   const { container, getAllByTestId, getByTestId } = setup({
     component: rowWithoutChildren,
@@ -210,7 +194,6 @@ test('should render a HoverMenu in editMode', () => {
     `${props.depth}`,
   );
 });
-
 test('should render a DeleteComponentButton in editMode', () => {
   const { getByTestId } = setup({
     component: rowWithoutChildren,
@@ -221,7 +204,9 @@ test('should render a DeleteComponentButton in editMode', () => {
 
 /* oxlint-disable-next-line jest/no-disabled-tests */
 test.skip('should render a BackgroundStyleDropdown when focused', () => {
-  const { rerender } = setup({ component: rowWithoutChildren });
+  const { rerender } = setup({
+    component: rowWithoutChildren,
+  });
   expect(screen.queryByTestId('background-style-dropdown')).toBeFalsy();
 
   // we cannot set props on the Row because of the WithDragDropContext wrapper
@@ -229,24 +214,23 @@ test.skip('should render a BackgroundStyleDropdown when focused', () => {
   const buttons = screen.getAllByRole('button');
   const settingsButton = buttons[1];
   fireEvent.click(settingsButton);
-
   expect(screen.queryByTestId('background-style-dropdown')).toBeTruthy();
 });
-
 test('should call deleteComponent when deleted', () => {
   const deleteComponent = jest.fn();
-  const { getByTestId } = setup({ editMode: true, deleteComponent });
+  const { getByTestId } = setup({
+    editMode: true,
+    deleteComponent,
+  });
   fireEvent.click(getByTestId('mock-delete-component-button'));
   expect(deleteComponent).toHaveBeenCalledTimes(1);
 });
-
 test('should pass appropriate availableColumnCount to children', () => {
   const { getByTestId } = setup();
   expect(getByTestId('mock-dashboard-component')).toHaveTextContent(
     `${props.availableColumnCount - props.occupiedColumnCount}`,
   );
 });
-
 test('should increment the depth of its children', () => {
   const { getByTestId } = setup();
   expect(getByTestId('mock-dashboard-component')).toHaveAttribute(
@@ -254,78 +238,66 @@ test('should increment the depth of its children', () => {
     `${props.depth + 1}`,
   );
 });
-
-// eslint-disable-next-line no-restricted-globals -- TODO: Migrate from describe blocks
-describe('visibility handling for intersection observers', () => {
-  const mockIntersectionObserver = jest.fn();
-  const mockObserve = jest.fn();
-  const mockDisconnect = jest.fn();
-
-  beforeAll(() => {
-    mockIntersectionObserver.mockReturnValue({
-      observe: mockObserve,
-      unobserve: jest.fn(),
-      disconnect: mockDisconnect,
-    });
-    window.IntersectionObserver = mockIntersectionObserver;
-  });
-
-  beforeEach(() => {
-    jest.clearAllMocks();
-  });
-
-  afterAll(() => {
-    delete (window as any).IntersectionObserver;
-  });
-
-  test('should handle visibility prop changes without crashing', () => {
-    const { rerender } = setup({ isComponentVisible: true });
-
-    expect(setup).not.toThrow();
-
-    expect(() => {
-      rerender(<Row {...props} isComponentVisible={false} />);
-    }).not.toThrow();
-
-    expect(() => {
-      rerender(<Row {...props} isComponentVisible />);
-    }).not.toThrow();
-  });
-
-  test('should create intersection observers when feature is enabled', () => {
-    setup({ isComponentVisible: true });
-
-    expect(mockIntersectionObserver).toHaveBeenCalledWith(
-      expect.any(Function),
-      expect.objectContaining({ rootMargin: expect.any(String) }),
-    );
-  });
-
-  test('should not create intersection observers when feature is disabled', () => {
-    const coreMock = jest.requireMock('@superset-ui/core');
-    coreMock.isFeatureEnabled.mockReturnValue(false);
-
-    jest.clearAllMocks();
-    setup({ isComponentVisible: true });
-
-    expect(mockIntersectionObserver).not.toHaveBeenCalled();
-
-    coreMock.isFeatureEnabled.mockReturnValue(true);
-  });
-
-  test('intersection observer callbacks handle entries without errors', () => {
-    const callback = ([entry]: [MockIntersectionObserverEntry]) => {
-      if (entry.isIntersecting) return true;
-
-      return false;
-    };
-
-    const intersectingEntry = { isIntersecting: true };
-    expect(() => callback([intersectingEntry])).not.toThrow();
-    expect(callback([intersectingEntry])).toBe(true);
-
-    const nonIntersectingEntry = { isIntersecting: false };
-    expect(() => callback([nonIntersectingEntry])).not.toThrow();
-    expect(callback([nonIntersectingEntry])).toBe(false);
-  });
+const mockIntersectionObserver = jest.fn();
+const mockObserve = jest.fn();
+const mockDisconnect = jest.fn();
+mockIntersectionObserver.mockReturnValue({
+  observe: mockObserve,
+  unobserve: jest.fn(),
+  disconnect: mockDisconnect,
 });
+window.IntersectionObserver = mockIntersectionObserver;
+test('visibility handling for intersection observers > should handle visibility prop changes without crashing', () => {
+  jest.clearAllMocks();
+  const { rerender } = setup({
+    isComponentVisible: true,
+  });
+  expect(setup).not.toThrow();
+  expect(() => {
+    rerender(<Row {...props} isComponentVisible={false} />);
+  }).not.toThrow();
+  expect(() => {
+    rerender(<Row {...props} isComponentVisible />);
+  }).not.toThrow();
+});
+test('visibility handling for intersection observers > should create intersection observers when feature is enabled', () => {
+  jest.clearAllMocks();
+  setup({
+    isComponentVisible: true,
+  });
+  expect(mockIntersectionObserver).toHaveBeenCalledWith(
+    expect.any(Function),
+    expect.objectContaining({
+      rootMargin: expect.any(String),
+    }),
+  );
+});
+test('visibility handling for intersection observers > should not create intersection observers when feature is disabled', () => {
+  jest.clearAllMocks();
+  const coreMock = jest.requireMock('@superset-ui/core');
+  coreMock.isFeatureEnabled.mockReturnValue(false);
+  jest.clearAllMocks();
+  setup({
+    isComponentVisible: true,
+  });
+  expect(mockIntersectionObserver).not.toHaveBeenCalled();
+  coreMock.isFeatureEnabled.mockReturnValue(true);
+});
+test('visibility handling for intersection observers > intersection observer callbacks handle entries without errors', () => {
+  jest.clearAllMocks();
+  const callback = ([entry]: [MockIntersectionObserverEntry]) => {
+    if (entry.isIntersecting) return true;
+    return false;
+  };
+  const intersectingEntry = {
+    isIntersecting: true,
+  };
+  expect(() => callback([intersectingEntry])).not.toThrow();
+  expect(callback([intersectingEntry])).toBe(true);
+  const nonIntersectingEntry = {
+    isIntersecting: false,
+  };
+  expect(() => callback([nonIntersectingEntry])).not.toThrow();
+  expect(callback([nonIntersectingEntry])).toBe(false);
+});
+delete (window as any).IntersectionObserver;
