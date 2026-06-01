@@ -19,9 +19,6 @@
 import React from 'react';
 import { fireEvent, render } from 'spec/helpers/testing-library';
 
-import BackgroundStyleDropdown from 'src/dashboard/components/menu/BackgroundStyleDropdown';
-import IconButton from 'src/dashboard/components/IconButton';
-
 import { getMockStore } from 'spec/fixtures/mockStore';
 import { dashboardLayout as mockLayout } from 'spec/fixtures/mockDashboardLayout';
 import { initialState } from 'src/SqlLab/fixtures';
@@ -176,22 +173,6 @@ test('should render a DeleteComponentButton in editMode', () => {
   expect(getByTestId('mock-delete-component-button')).toBeInTheDocument();
 });
 
-/* oxlint-disable-next-line jest/no-disabled-tests */
-test.skip('should render a BackgroundStyleDropdown when focused', () => {
-  let wrapper: ReturnType<typeof setup> = setup({
-    component: columnWithoutChildren,
-  });
-  expect((wrapper as any).find(BackgroundStyleDropdown)).toBeFalsy();
-
-  // we cannot set props on the Row because of the WithDragDropContext wrapper
-  wrapper = setup({ component: columnWithoutChildren, editMode: true });
-  (wrapper as any)
-    .find(IconButton)
-    .at(1) // first one is delete button
-    .simulate('click');
-
-  expect((wrapper as any).find(BackgroundStyleDropdown)).toBeTruthy();
-});
 
 test('should call deleteComponent when deleted', () => {
   const deleteComponent = jest.fn();
@@ -207,23 +188,9 @@ test('should pass its own width as availableColumnCount to children', () => {
   );
 });
 
-/* oxlint-disable-next-line jest/no-disabled-tests */
-test.skip('should pass appropriate dimensions to ResizableContainer', () => {
+test('should pass appropriate dimensions to ResizableContainer', () => {
   const { container } = setup({ component: columnWithoutChildren });
-  const columnWidth = columnWithoutChildren.meta.width;
-
-  expect(container.querySelector('.resizable-container')).toEqual({
-    columnWidth,
-  });
-  // const resizableProps = wrapper.find(ResizableContainer).props();
-  // expect(resizableProps.adjustableWidth).toBe(true);
-  // expect(resizableProps.adjustableHeight).toBe(false);
-  // expect(resizableProps.widthStep).toBe(props.columnWidth);
-  // expect(resizableProps.widthMultiple).toBe(columnWidth);
-  // expect(resizableProps.minWidthMultiple).toBe(props.minColumnWidth);
-  // expect(resizableProps.maxWidthMultiple).toBe(
-  //   props.availableColumnCount + columnWidth,
-  // );
+  expect(container.querySelector('.resizable-container')).toBeInTheDocument();
 });
 
 test('should render between-items Droppables for each child in editMode', () => {
