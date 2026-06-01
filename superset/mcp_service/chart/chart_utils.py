@@ -501,9 +501,7 @@ def create_metric_object(col: ColumnRef) -> Dict[str, Any] | str:
             "label": col.label,
             "optionName": (
                 "metric_sql_"
-                + hashlib.md5(
-                    col.sql_expression.encode("utf-8"), usedforsecurity=False
-                ).hexdigest()[:8]
+                + hashlib.sha256(col.sql_expression.encode("utf-8")).hexdigest()[:8]
             ),
             "hasCustomLabel": True,
             "datasourceWarning": False,
