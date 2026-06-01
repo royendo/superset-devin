@@ -26,6 +26,7 @@ import {
   memo,
   RefObject,
 } from 'react';
+import DOMPurify from 'dompurify';
 import type { ChartCustomization, JsonObject } from '@superset-ui/core';
 import { VizType } from '@superset-ui/core';
 import { styled } from '@apache-superset/core/theme';
@@ -705,7 +706,7 @@ const Chart = (props: ChartProps) => {
 
       {/*
           This usage of dangerouslySetInnerHTML is safe since it is being used to render
-          markdown that is sanitized with nh3. See:
+          markdown that is sanitized with nh3 server-side and DOMPurify client-side. See:
              https://github.com/apache/superset/pull/4390
           and
              https://github.com/apache/superset/pull/23862
@@ -716,7 +717,7 @@ const Chart = (props: ChartProps) => {
           ref={descriptionRef}
           // eslint-disable-next-line react/no-danger
           dangerouslySetInnerHTML={{
-            __html: slice.description_markdown,
+            __html: DOMPurify.sanitize(slice.description_markdown),
           }}
           role="complementary"
         />
