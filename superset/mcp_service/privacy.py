@@ -19,9 +19,9 @@
 
 from __future__ import annotations
 
-from collections.abc import Iterable
+from collections.abc import Callable, Iterable
 from datetime import datetime, timezone
-from typing import Any, Callable, TypeVar
+from typing import Any, TypeVar
 
 from pydantic import BaseModel, ConfigDict, Field
 
@@ -95,7 +95,7 @@ class PrivacyError(BaseModel):
     model_config = ConfigDict(ser_json_timedelta="iso8601")
 
     @classmethod
-    def create_data_model_metadata_denied(cls) -> "PrivacyError":
+    def create_data_model_metadata_denied(cls) -> PrivacyError:
         return cls(
             error=DATA_MODEL_METADATA_ERROR_MESSAGE,
             error_type=DATA_MODEL_METADATA_ERROR_TYPE,

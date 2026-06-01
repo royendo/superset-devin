@@ -196,7 +196,7 @@ class ListTasksRequest(BaseModel):
         return parse_json_or_list(v, "select_columns")
 
     @model_validator(mode="after")
-    def validate_search_and_filters(self) -> "ListTasksRequest":
+    def validate_search_and_filters(self) -> ListTasksRequest:
         if self.search and self.filters:
             raise ValueError(
                 "Cannot use both 'search' and 'filters' simultaneously. "
@@ -213,7 +213,7 @@ class TaskError(BaseModel):
     model_config = ConfigDict(ser_json_timedelta="iso8601")
 
     @classmethod
-    def create(cls, error: str, error_type: str) -> "TaskError":
+    def create(cls, error: str, error_type: str) -> TaskError:
         return cls(
             error=error,
             error_type=error_type,

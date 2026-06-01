@@ -18,7 +18,7 @@
 import logging
 from datetime import datetime
 from io import BytesIO
-from typing import Any, cast, Optional
+from typing import Any, cast
 from zipfile import is_zipfile, ZipFile
 
 from flask import redirect, request, Response, send_file, url_for
@@ -112,7 +112,7 @@ class ChartRestApi(BaseSupersetModelRestApi):
     allow_browser_login = True
 
     @before_request(only=["thumbnail", "screenshot", "cache_screenshot"])
-    def ensure_thumbnails_enabled(self) -> Optional[Response]:
+    def ensure_thumbnails_enabled(self) -> Response | None:
         if not is_feature_enabled("THUMBNAILS"):
             return self.response_404()
         return None

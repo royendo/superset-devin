@@ -32,11 +32,12 @@ import os
 import re
 import sys
 from collections import OrderedDict
+from collections.abc import Callable, Iterator
 from contextlib import contextmanager
 from datetime import timedelta
 from email.mime.multipart import MIMEMultipart
 from importlib.resources import files
-from typing import Any, Callable, Iterator, Literal, Optional, TYPE_CHECKING, TypedDict
+from typing import Any, Literal, TYPE_CHECKING, TypedDict
 
 import click
 from celery.schedules import crontab
@@ -974,7 +975,7 @@ THEME_DEFAULT: Theme = {
 # Dark theme configuration - foundation for dark mode
 # Inherits all tokens from THEME_DEFAULT and adds dark algorithm
 # Set to None to disable dark mode
-THEME_DARK: Optional[Theme] = {
+THEME_DARK: Theme | None = {
     **THEME_DEFAULT,
     "token": {
         **THEME_DEFAULT["token"],

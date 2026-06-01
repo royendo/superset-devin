@@ -19,7 +19,8 @@
 import logging
 import random
 import string
-from typing import Any, Optional, Callable
+from typing import Any
+from collections.abc import Callable
 from collections.abc import Iterator
 
 import yaml
@@ -126,7 +127,7 @@ class ExportDashboardsCommand(ExportModelsCommand):
         # TODO (betodealmeida): move this logic to export_to_dict once this
         #  becomes the default export endpoint
         for key, new_name in JSON_KEYS.items():
-            value: Optional[str] = payload.pop(key, None)
+            value: str | None = payload.pop(key, None)
             if value:
                 try:
                     payload[new_name] = json.loads(value)
@@ -242,7 +243,7 @@ class ExportDashboardsCommand(ExportModelsCommand):
         # TODO (betodealmeida): move this logic to export_to_dict once this
         #  becomes the default export endpoint
         for key, new_name in JSON_KEYS.items():
-            value: Optional[str] = payload.pop(key, None)
+            value: str | None = payload.pop(key, None)
             if value:
                 try:
                     payload[new_name] = json.loads(value)

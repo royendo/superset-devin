@@ -73,7 +73,7 @@ class ActionLogFilter(ColumnOperator):
     ) = Field(..., description="Value to filter by")
 
     @model_validator(mode="after")
-    def normalize_dttm_value(self) -> "ActionLogFilter":
+    def normalize_dttm_value(self) -> ActionLogFilter:
         """Normalize string dttm values to datetime to avoid VARCHAR bind mismatch.
 
         Pydantic's left-to-right union matching keeps ISO strings as str when
@@ -221,7 +221,7 @@ class ListActionLogsRequest(BaseModel):
         return parse_json_or_list(v, "select_columns")
 
     @model_validator(mode="after")
-    def validate_search_and_filters(self) -> "ListActionLogsRequest":
+    def validate_search_and_filters(self) -> ListActionLogsRequest:
         if self.search and self.filters:
             raise ValueError(
                 "Cannot use both 'search' and 'filters' simultaneously. "
@@ -238,7 +238,7 @@ class ActionLogError(BaseModel):
     model_config = ConfigDict(ser_json_timedelta="iso8601")
 
     @classmethod
-    def create(cls, error: str, error_type: str) -> "ActionLogError":
+    def create(cls, error: str, error_type: str) -> ActionLogError:
         return cls(
             error=error,
             error_type=error_type,

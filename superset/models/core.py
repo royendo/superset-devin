@@ -26,12 +26,13 @@ import logging
 import textwrap
 import threading
 from ast import literal_eval
+from collections.abc import Callable
 from contextlib import closing, contextmanager, nullcontext, suppress
 from copy import deepcopy
 from datetime import datetime
 from functools import lru_cache
 from inspect import signature
-from typing import Any, Callable, cast, Optional, TYPE_CHECKING
+from typing import Any, cast, TYPE_CHECKING
 
 import numpy
 import pandas as pd
@@ -660,7 +661,7 @@ class Database(CoreDatabase, AuditMixinNullable, ImportExportMixin):  # pylint: 
         return self.db_engine_spec.get_default_schema(self, catalog)
 
     def get_default_schema_for_query(
-        self, query: Query, template_params: Optional[dict[str, Any]] = None
+        self, query: Query, template_params: dict[str, Any] | None = None
     ) -> str | None:
         """
         Return the default schema for a given query.
@@ -1387,7 +1388,7 @@ sqla.event.listen(Database, "after_delete", security_manager.database_after_dele
 def _evict_engine_cache(
     mapper: Mapper,
     connection: Connection,
-    target: "Database",
+    target: Database,
 ) -> None:
     """Evict all cached engines for a database when it is updated or deleted.
 

@@ -157,7 +157,7 @@ class ListAnnotationLayersRequest(BaseModel):
         return parse_json_or_list(v, "select_columns")
 
     @model_validator(mode="after")
-    def validate_search_and_filters(self) -> "ListAnnotationLayersRequest":
+    def validate_search_and_filters(self) -> ListAnnotationLayersRequest:
         if self.search and self.filters:
             raise ValueError("Cannot use both 'search' and 'filters' simultaneously.")
         return self
@@ -258,7 +258,7 @@ class ListLayerAnnotationsRequest(BaseModel):
         return parse_json_or_list(v, "select_columns")
 
     @model_validator(mode="after")
-    def validate_search_and_filters(self) -> "ListLayerAnnotationsRequest":
+    def validate_search_and_filters(self) -> ListLayerAnnotationsRequest:
         if self.search and self.filters:
             raise ValueError("Cannot use both 'search' and 'filters' simultaneously.")
         return self
@@ -278,7 +278,7 @@ class AnnotationLayerError(BaseModel):
     model_config = ConfigDict(ser_json_timedelta="iso8601")
 
     @classmethod
-    def create(cls, error: str, error_type: str) -> "AnnotationLayerError":
+    def create(cls, error: str, error_type: str) -> AnnotationLayerError:
         from datetime import timezone
 
         return cls(

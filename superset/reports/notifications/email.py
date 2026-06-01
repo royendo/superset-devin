@@ -19,7 +19,7 @@ import textwrap
 from dataclasses import dataclass
 from datetime import datetime
 from email.utils import make_msgid, parseaddr
-from typing import Any, Optional
+from typing import Any
 
 import nh3
 from flask import current_app
@@ -59,7 +59,7 @@ ALLOWED_TAGS = {
     "ul",
 }.union(TABLE_TAGS)
 
-ALLOWED_TABLE_ATTRIBUTES = {tag: TABLE_ATTRIBUTES for tag in TABLE_TAGS}
+ALLOWED_TABLE_ATTRIBUTES = dict.fromkeys(TABLE_TAGS, TABLE_ATTRIBUTES)
 ALLOWED_ATTRIBUTES = {
     "a": {"href", "title"},
     "abbr": {"title"},
@@ -71,10 +71,10 @@ ALLOWED_ATTRIBUTES = {
 @dataclass
 class EmailContent:
     body: str
-    header_data: Optional[HeaderDataType] = None
-    data: Optional[dict[str, Any]] = None
-    pdf: Optional[dict[str, bytes]] = None
-    images: Optional[dict[str, bytes]] = None
+    header_data: HeaderDataType | None = None
+    data: dict[str, Any] | None = None
+    pdf: dict[str, bytes] | None = None
+    images: dict[str, bytes] | None = None
 
 
 class EmailNotification(BaseNotification):  # pylint: disable=too-few-public-methods
